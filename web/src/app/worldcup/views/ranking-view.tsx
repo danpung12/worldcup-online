@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { preload } from "react-dom";
 import {
   BarChart3,
   Expand,
@@ -26,9 +27,15 @@ import {
   type WorldcupComment,
   type WorldcupGame,
 } from "@/lib/worldcup";
-import { ExpandedMedia, MediaPreview } from "./media-preview";
+import { ExpandedMedia, MediaPreview, type LoadedThumbnail } from "./media-preview";
+import { getMediaImageSrc, getYouTubeId } from "./media-source";
 import { PageIntro } from "./pickon-ui";
 import ui from "./pickon-ui.module.css";
+
+// 확대할 의도가 있는 사진만 원본 요청을 앞당겨, 창을 열 때 같은 요청을 이어 쓴다.
+function preloadRankPhoto(src: string) {
+  if (src && !getYouTubeId(src)) preload(getMediaImageSrc(src), { as: "image" });
+}
 
 // URL의 게임을 확인한 후에만 랭킹과 참여 버튼을 표시한다.
 export function RankingScreen({ gameId, authUser, onJoin, joining }: {
@@ -81,10 +88,17 @@ function RankingView({
   onJoin: () => void;
 }) {
   const authLoaded = useAuthStore((state) => state.isLoaded);
-  const [expandedRank, setExpandedRank] = useState<
-    WorldcupGame["ranking"][number] | null
-  >(null);
+  const [expandedRank, setExpandedRank] = useState<{
+    rank: WorldcupGame["ranking"][number];
+    thumbnail: LoadedThumbnail | null;
+  } | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function cancelHover() {
+    if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+  }
+  useEffect(() => cancelHover, []);
   const visibleRanks = expanded ? game.ranking : game.ranking.slice(0, 10);
   const hasNoWins =
     game.ranking.length > 0 && game.ranking.every((rank) => rank.wins === 0);
@@ -118,7 +132,22 @@ function RankingView({
               className={`${ui.rankRow} ${hasNoWins ? ui.unrankedRow : ""} ${index === 0 && rank.wins > 0 ? ui.rankLeader : ""}`}
               type="button"
               aria-label={hasNoWins ? `${rank.name}, 크게 보기` : `${index + 1}위 ${rank.name}, ${rank.wins}회 우승, 크게 보기`}
-              onClick={() => setExpandedRank(rank)}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "mouse") return;
+                cancelHover();
+                hoverTimer.current = setTimeout(() => preloadRankPhoto(rank.imageUrl), 120);
+              }}
+              onPointerLeave={cancelHover}
+              onPointerDown={() => preloadRankPhoto(rank.imageUrl)}
+              onFocus={() => preloadRankPhoto(rank.imageUrl)}
+              onClick={(event) => {
+                // 브라우저가 목록에서 실제로 고른 이미지와 비율을 확대창의 첫 화면에 재사용한다.
+                const image = event.currentTarget.querySelector("img");
+                const thumbnail = image?.currentSrc && image.naturalWidth && image.naturalHeight
+                  ? { src: image.currentSrc, width: image.naturalWidth, height: image.naturalHeight }
+                  : null;
+                setExpandedRank({ rank, thumbnail });
+              }}
             >
               {!hasNoWins && (
                 <span className={ui.rankNumber}>
@@ -131,6 +160,7 @@ function RankingView({
                 className={ui.rankImage}
                 src={rank.imageUrl}
                 voteImage
+                eager={index < 3}
               />
               <strong className={ui.rankName} title={rank.name}>
                 {rank.name}
@@ -161,7 +191,8 @@ function RankingView({
       </div>
       {expandedRank && (
         <RankMediaDialog
-          rank={expandedRank}
+          rank={expandedRank.rank}
+          thumbnail={expandedRank.thumbnail}
           onClose={() => setExpandedRank(null)}
         />
       )}
@@ -171,9 +202,11 @@ function RankingView({
 
 function RankMediaDialog({
   rank,
+  thumbnail,
   onClose,
 }: {
   rank: WorldcupGame["ranking"][number];
+  thumbnail: LoadedThumbnail | null;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -197,7 +230,7 @@ function RankMediaDialog({
           <X size={18} />
         </button>
       </div>
-      <ExpandedMedia alt={`${rank.name} 확대 미디어`} src={rank.imageUrl} />
+      <ExpandedMedia alt={`${rank.name} 확대 미디어`} src={rank.imageUrl} thumbnail={thumbnail} />
     </dialog>
   );
 }
