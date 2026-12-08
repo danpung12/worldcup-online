@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { ImageOff, Play } from "lucide-react";
+import { ImageOff, Loader2, Play } from "lucide-react";
 import { ImageCredit } from "./image-credit";
 import { getMediaImageSrc, getVoteImageOptions, getYouTubeId } from "./media-source";
 
@@ -137,8 +137,12 @@ export function MediaPreview({
   );
 }
 
-export function ExpandedMedia({ alt, src }: { alt: string; src: string }) {
+export type LoadedThumbnail = { src: string; width: number; height: number };
+
+export function ExpandedMedia({ alt, src, thumbnail }: { alt: string; src: string; thumbnail: LoadedThumbnail | null }) {
   const videoId = getYouTubeId(src);
+  const original = getMediaImageSrc(src);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   if (videoId) {
     return (
@@ -153,18 +157,40 @@ export function ExpandedMedia({ alt, src }: { alt: string; src: string }) {
   }
 
   return (
-    <div>
-      <div className="relative">
+    <div
+      className="relative grid max-h-[72dvh] w-full place-items-center overflow-hidden bg-[#edf3f6]"
+      style={{ aspectRatio: thumbnail ? `${thumbnail.width} / ${thumbnail.height}` : "4 / 3" }}
+    >
+      {/* 원본이 준비될 때까지 썸네일을 유지한다. 두 이미지가 같은 영역을 써서 창 크기가 바뀌지 않는다. */}
+      {thumbnail && status !== "ready" && (
+        <Image
+          alt={status === "error" ? alt : ""}
+          className="object-contain"
+          fill
+          loading="eager"
+          src={thumbnail.src}
+          unoptimized
+        />
+      )}
+      {!thumbnail && (status === "error" || !original ? (
+        <ImageOff aria-label="이미지를 불러오지 못했어요" role="img" />
+      ) : status === "loading" && (
+        <Loader2 className="animate-spin text-[#63727c]" aria-label="이미지 불러오는 중" role="status" />
+      ))}
+      {original && status !== "error" && (
         <Image
           alt={alt}
-          className="block max-h-[72vh] w-full object-contain bg-black"
-          height={760}
-          src={getMediaImageSrc(src)}
+          className="object-contain"
+          fill
+          loading="eager"
+          src={original}
           unoptimized
-          width={760}
+          style={{ opacity: status === "ready" ? 1 : 0 }}
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("error")}
         />
-        <ImageCredit src={getMediaImageSrc(src)} />
-      </div>
+      )}
+      <ImageCredit src={original} />
     </div>
   );
 }
