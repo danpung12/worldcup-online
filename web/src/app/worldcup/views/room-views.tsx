@@ -3,15 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  AlertCircle,
   ArrowDown,
   Check,
   Crown,
   MessageCircle,
   Play,
   Send,
-  SlidersHorizontal,
   Trophy,
+  UserRoundPlus,
   Users,
 } from "lucide-react";
 import {
@@ -65,9 +64,9 @@ export function LobbyView({
   isStarting,
   messages,
   notice,
+  onInvite,
   onSendChat,
   onStart,
-  roomCode,
 }: {
   currentMemberId: number | null;
   game: WorldcupGame;
@@ -77,14 +76,9 @@ export function LobbyView({
   notice: string | null;
   onSendChat: (message: string) => void;
   onStart: (roundSize?: number) => void;
-  roomCode: string;
+  onInvite: () => void;
 }) {
   const players = useWorldcupStore((state) => state.players);
-  const [inviteToast, setInviteToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedRoundSize, setSelectedRoundSize] = useState<
     number | undefined
   >(() => getDefaultRoundSize(game.participants));
@@ -100,23 +94,6 @@ export function LobbyView({
     game.participants === 2 ||
     game.participants === 4;
 
-  useEffect(() => {
-    if (!inviteToast) return;
-    const timer = window.setTimeout(() => setInviteToast(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [inviteToast]);
-
-  async function copyInviteLink() {
-    const inviteLink = `${window.location.origin}/room/${roomCode}`;
-
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      setInviteToast({ message: "초대 링크를 복사했습니다.", type: "success" });
-    } catch {
-      setInviteToast({ message: "초대 링크를 복사하지 못했습니다.", type: "error" });
-    }
-  }
-
   return (
     <section className={ui.lobby}>
       <div className={`${ui.surface} ${ui.lobbyIntro}`}>
@@ -124,37 +101,11 @@ export function LobbyView({
           <Users size={15} aria-hidden="true" /> 함께하는 대기실
         </p>
         <h1 title={game.title}>{game.title}</h1>
-        <div className="mt-4 grid grid-cols-2 gap-2 md:hidden">
-          <div className="min-w-0 rounded-[18px] border border-[#e2e9ed] bg-white px-3 py-3">
-            <p className="text-[12px] tracking-[-0.12px] text-[#63727c]">
-              초대 코드
-            </p>
-            <strong className="block truncate text-[17px] tracking-[-0.374px]">
-              {roomCode}
-            </strong>
-          </div>
-          <button
-            className={`flex min-w-0 items-center justify-between rounded-[18px] border px-3 py-3 text-left active:scale-[0.99] disabled:active:scale-100 ${
-              isCurrentHost && isSettingsOpen
-                ? "border-[#27729b] bg-white text-[#27729b]"
-                : "border-[#e2e9ed] bg-white text-[#25343e]"
-            }`}
-            type="button"
-            aria-label="시작 라운드"
-            disabled={!isCurrentHost}
-            onClick={() => setIsSettingsOpen((isOpen) => !isOpen)}
-          >
-            <span className="min-w-0">
-              <span className="block text-[12px] tracking-[-0.12px] text-[#63727c]">
-                시작 라운드
-              </span>
-              <strong className="block truncate text-[17px] tracking-[-0.374px]">
-                {activeRoundLabel}
-              </strong>
-            </span>
-            {isCurrentHost && <SlidersHorizontal className="size-4 shrink-0" />}
-          </button>
-        </div>
+        {isCurrentHost && !canStartWithRoundSize && (
+          <p className="text-[13px] text-[#b42318]">
+            후보 수를 2개, 4개 또는 8개 이상으로 맞춰야 시작할 수 있습니다.
+          </p>
+        )}
         {notice && (
           <p className="mt-2 px-1 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#b42318]">
             {notice}
@@ -174,7 +125,7 @@ export function LobbyView({
         >
           {players.map((player) => (
             <div key={player.id} className={ui.participant}>
-              <div className="relative mx-auto grid size-[58px] place-items-center rounded-full border border-[#dce5eb] bg-white">
+              <div className="relative grid size-10 shrink-0 place-items-center rounded-full border border-[#dce5eb] bg-white md:mx-auto md:size-[58px]">
                 <Image
                   alt={`${player.name} 아바타`}
                   className="size-full rounded-full object-cover"
@@ -184,12 +135,13 @@ export function LobbyView({
                   width={58}
                 />
                 {player.isHost && (
-                  <span className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full bg-[#dceef7] text-[#245a7a]">
-                    <Crown className="size-3.5" />
+                  <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-[#dceef7] text-[#245a7a] md:-bottom-1 md:-right-1 md:size-6">
+                    <Crown className="size-3 md:size-3.5" aria-hidden="true" />
+                    <span className="sr-only">방장</span>
                   </span>
                 )}
               </div>
-              <p className="mt-1 truncate text-[12px] tracking-[-0.12px] text-[#425563]">
+              <p className="max-w-28 truncate text-[15px] font-medium text-[#425563] md:mt-1 md:max-w-full md:text-[12px] md:font-normal" title={player.name}>
                 {player.name}
               </p>
             </div>
@@ -197,7 +149,7 @@ export function LobbyView({
           {Array.from({ length: Math.min(emptyCount, 8) }).map((_, index) => (
             <div
               key={`empty-${index}`}
-              className={ui.participant}
+              className={`${ui.participant} ${ui.emptySeat}`}
             >
               <div className="mx-auto grid size-[58px] place-items-center rounded-full border border-dashed border-[#dce5eb] bg-[#f7fafc] text-[12px] text-[#63727c]">
                 빈 자리
@@ -210,108 +162,6 @@ export function LobbyView({
         </div>
       </div>
 
-      <aside className="hidden md:col-start-2 md:row-span-3 md:row-start-1 md:block">
-        <div className="sticky top-16 space-y-3">
-          <div className="rounded-[18px] border border-[#e2e9ed] bg-white px-4 py-4">
-            <p className="text-[12px] tracking-[-0.12px] text-[#63727c]">
-              초대 코드
-            </p>
-            <strong className="mt-1 block truncate text-[28px] font-semibold leading-[1.14] tracking-[0.196px]">
-              {roomCode}
-            </strong>
-            <button
-              className={`${ui.secondary} mt-4 w-full`}
-              type="button"
-              onClick={copyInviteLink}
-            >
-              초대 링크 복사
-            </button>
-          </div>
-
-          <div className="rounded-[18px] border border-[#e2e9ed] bg-white px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[12px] tracking-[-0.12px] text-[#63727c]">
-                  시작 라운드
-                </p>
-                <strong className="mt-1 block text-[24px] font-semibold tracking-[0.231px]">
-                  {activeRoundLabel}
-                </strong>
-              </div>
-              {isCurrentHost && (
-                <SlidersHorizontal className="size-5 text-[#27729b]" />
-              )}
-            </div>
-            {isCurrentHost && roundSizeOptions.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                {roundSizeOptions.map((roundSize) => (
-                  <button
-                    key={roundSize}
-                    className={`h-10 rounded-xl border text-[14px] tracking-[-0.224px] active:scale-95 ${
-                      activeRoundSize === roundSize
-                        ? "border-[#27729b] bg-[#dceef7] text-[#245a7a]"
-                        : "border-[#dce5eb] bg-white text-[#25343e]"
-                    }`}
-                    type="button"
-                    onClick={() => setSelectedRoundSize(roundSize)}
-                  >
-                    {roundSize}강
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {isCurrentHost && isSettingsOpen && (
-        <section className="md:hidden">
-          <div className="rounded-[18px] border border-[#e2e9ed] bg-white">
-            <div className="border-b border-[#e2e9ed] px-4 py-4">
-              <h2 className="text-[21px] font-semibold tracking-[0.231px]">
-                시작 라운드
-              </h2>
-            </div>
-            <div className="px-4 py-4">
-              {roundSizeOptions.length > 0 ? (
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[13px] leading-[1.4] tracking-[-0.12px] text-[#63727c]">
-                        후보 {game.participants.toLocaleString()}개
-                      </p>
-                    </div>
-                    <Trophy className="size-5 shrink-0 text-[#27729b]" />
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    {roundSizeOptions.map((roundSize) => (
-                      <button
-                        key={roundSize}
-                        className={`h-11 rounded-xl border text-[15px] tracking-[-0.224px] active:scale-95 ${
-                          activeRoundSize === roundSize
-                            ? "border-[#27729b] bg-[#dceef7] text-[#245a7a]"
-                            : "border-[#dce5eb] bg-white text-[#25343e]"
-                        }`}
-                        type="button"
-                        onClick={() => setSelectedRoundSize(roundSize)}
-                      >
-                        {roundSize}강
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-[#f1f6f9] px-4 py-4 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
-                  {canStartWithRoundSize
-                    ? "후보가 8개 미만이라 전체 후보로 시작합니다."
-                    : "후보 수를 2개, 4개 또는 8개 이상으로 맞춰야 시작할 수 있습니다."}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
       <section className={ui.lobbyChat}>
         <div className={ui.lobbyChatPanel}>
           <ChatPanel
@@ -323,41 +173,41 @@ export function LobbyView({
         </div>
       </section>
 
-      {inviteToast && (
-        <div
-          className={ui.inviteToast}
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {inviteToast.type === "success" ? (
-            <Check size={18} className="shrink-0 text-[#c9e1ee]" aria-hidden="true" />
-          ) : (
-            <AlertCircle size={18} className="shrink-0 text-[#ffd4a3]" aria-hidden="true" />
-          )}
-          <span>{inviteToast.message}</span>
-        </div>
-      )}
-
       <div className={ui.lobbyActions}>
         <div>
           <button
             className={ui.secondary}
             type="button"
-            onClick={copyInviteLink}
+            onClick={onInvite}
           >
-            초대
+            <UserRoundPlus className="size-4" aria-hidden="true" /> 친구 초대
           </button>
           {isCurrentHost ? (
-            <button
-              className={ui.primary}
-              type="button"
-              disabled={isStarting || !canStartWithRoundSize}
-              onClick={() => onStart(activeRoundSize)}
-            >
-              <Play className="size-4" aria-hidden="true" />
-              {isStarting ? "시작 중" : "함께 시작하기"}
-            </button>
+            <div className={ui.lobbyStart}>
+              {roundSizeOptions.length > 1 ? (
+                <select
+                  aria-label="시작 라운드"
+                  value={activeRoundSize}
+                  disabled={isStarting}
+                  onChange={(event) => setSelectedRoundSize(Number(event.target.value))}
+                >
+                  {roundSizeOptions.map((size) => (
+                    <option key={size} value={size}>{size}강</option>
+                  ))}
+                </select>
+              ) : (
+                <span>{activeRoundLabel}</span>
+              )}
+              <button
+                className={ui.primary}
+                type="button"
+                disabled={isStarting || !canStartWithRoundSize}
+                onClick={() => onStart(activeRoundSize)}
+              >
+                <Play className="size-4" aria-hidden="true" />
+                {isStarting ? "시작 중" : "시작하기"}
+              </button>
+            </div>
           ) : (
             <button
               className="h-12 rounded-xl bg-[#e8e8ed] text-[16px] tracking-[-0.374px] text-[#63727c]"

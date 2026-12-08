@@ -773,6 +773,21 @@
 .compactHeader .shareButton {
   display: grid;
 }
+@media (max-width: 767px) {
+  .lobbyShell {
+    min-height: 100dvh;
+  }
+  .lobbyShell .shareButton {
+    width: 44px;
+    height: 44px;
+  }
+  .lobbyShell > div {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+  }
+}
 @media (max-width: 600px) {
   .headerIdentity {
     gap: 5px;

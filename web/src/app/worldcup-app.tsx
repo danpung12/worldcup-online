@@ -387,6 +387,7 @@ export default function WorldcupApp({
     choices: Map<number, number>;
   } | null>(null);
   const activeView = initialView ?? view;
+  const inviteCode = activeView === "lobby" ? roomCode ?? initialRoomCode : null;
   const activeSelectedGameId = initialGameId ?? selectedGameId;
   const selectedGame =
     games.find((game) => game.id === activeSelectedGameId) ?? games[0] ?? mockGames[0];
@@ -1037,12 +1038,16 @@ export default function WorldcupApp({
     router.push("/create");
   }
 
-  async function handleShareHomeUrl() {
-    const homeUrl = `${window.location.origin}/`;
-
+  // 대기실의 두 초대 버튼은 같은 방 링크를 복사하고, 다른 화면에서는 홈 링크를 공유한다.
+  async function handleShareLink() {
     try {
-      await copyTextToClipboard(homeUrl);
-      setShareToastMessage("링크가 복사되었습니다");
+      if (activeView === "lobby" && !inviteCode) {
+        setShareToastMessage("초대할 방을 찾을 수 없습니다");
+      } else {
+        const path = inviteCode ? `/room/${encodeURIComponent(inviteCode)}` : "/";
+        await copyTextToClipboard(new URL(path, window.location.origin).href);
+        setShareToastMessage(inviteCode ? "초대 링크를 복사했습니다" : "링크가 복사되었습니다");
+      }
     } catch {
       setShareToastMessage("링크 복사에 실패했습니다");
     }
@@ -1086,7 +1091,7 @@ export default function WorldcupApp({
 
   return (
     <main
-      className={homeStyles.shell}
+      className={`${homeStyles.shell} ${activeView === "lobby" ? homeStyles.lobbyShell : ""}`}
     >
       <div
         className="min-h-screen w-full"
@@ -1100,7 +1105,8 @@ export default function WorldcupApp({
           onCreate={handleCreateClick}
           onLogin={handleLogin}
           onLogout={handleLogout}
-          onShare={handleShareHomeUrl}
+          onShare={handleShareLink}
+          shareLabel={activeView === "lobby" ? "방 초대 링크 복사" : "홈 링크 공유"}
         />
 
         {activeView === "home" && (
@@ -1133,7 +1139,7 @@ export default function WorldcupApp({
           <LobbyView
             currentMemberId={currentMember?.memberId ?? null}
             game={selectedGame}
-            roomCode={roomCode ?? initialRoomCode ?? "-----"}
+            onInvite={handleShareLink}
             isCurrentHost={isCurrentHost}
             isStarting={isStarting}
             messages={chatMessages}
@@ -1668,7 +1674,7 @@ function LoginRequiredModal({
 
 function AppToast({ message }: { message: string }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 md:bottom-8">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 md:bottom-8">
       <div className="rounded-xl bg-[#25343e] px-5 py-3 text-[14px] leading-none tracking-[-0.224px] text-white">
         {message}
       </div>

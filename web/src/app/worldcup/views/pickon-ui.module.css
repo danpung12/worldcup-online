@@ -298,7 +298,7 @@
 }
 .lobby {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   width: min(100% - 48px, 1120px);
   margin: 28px auto 0;
@@ -359,26 +359,36 @@
   justify-content: flex-end;
   gap: 12px;
 }
-.lobbyActions button {
-  min-width: 150px;
+.lobbyActions > div > button {
+  min-width: 140px;
 }
-.inviteToast {
-  position: fixed;
-  right: 24px;
-  bottom: calc(88px + env(safe-area-inset-bottom));
-  z-index: 50;
+.lobbyStart {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(360px, calc(100vw - 32px));
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: #25343e;
-  color: #fff;
+  align-items: stretch;
+  border: 1px solid #c9e1ee;
+  border-radius: 10px;
+  background: #dceef7;
+  color: #245a7a;
+}
+.lobbyStart select,
+.lobbyStart > span {
+  align-self: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  align-content: center;
   font-size: 14px;
-  line-height: 1.45;
-  box-shadow: 0 8px 28px #25343e33;
-  pointer-events: none;
+  font-weight: 650;
+}
+.lobbyStart select {
+  cursor: pointer;
+}
+.lobbyStart button {
+  flex: 1;
+  border: 0;
+  border-left: 1px solid #bdd6e4;
+  border-radius: 0 9px 9px 0;
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 .play {
   height: calc(100dvh - 56px);
@@ -985,7 +995,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .lobby {
-    grid-template-columns: minmax(0, 1fr) 260px;
     gap: 16px;
   }
   .play {
@@ -1127,43 +1136,96 @@
     line-height: 1.6;
   }
   .lobby {
-    width: calc(100% - 32px);
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 16px;
-    gap: 14px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    align-items: stretch;
+    margin: 0 auto;
+    padding: 12px 12px max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
   }
-  .lobbyIntro,
+  .lobby > * {
+    flex-shrink: 0;
+  }
+  .lobbyIntro {
+    padding: 0 4px;
+    background: transparent;
+    border: 0;
+  }
+  .lobbyIntro > .eyebrow {
+    display: none;
+  }
+  .lobbyIntro h1 {
+    margin: 0;
+    font-size: 20px;
+  }
   .participants {
-    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: 12px;
+    padding: 3px 12px;
+  }
+  .participants .sectionLabel {
+    flex-shrink: 0;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .participants .sectionLabel span {
+    padding: 0;
+    background: transparent;
+    font-size: 13px;
   }
   .participantGrid {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: calc((100% - 24px) / 3);
+    display: flex;
+    flex: 1;
+    flex-flow: row nowrap;
+    min-width: 0;
+    height: 56px;
+    gap: 12px;
+    margin: 0;
+    padding-block: 3px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
     scrollbar-width: thin;
-    padding-bottom: 8px;
+    scrollbar-color: #a9bac5 transparent;
   }
   .participant {
-    width: 100%;
-    scroll-snap-align: start;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+  }
+  .emptySeat,
+  .lobbyChat .chatHeader small {
+    display: none;
+  }
+  .lobbyChat {
+    flex: 1 0 190px;
+  }
+  .lobbyChatPanel {
+    height: 100%;
   }
   .lobbyActions {
-    padding-inline: 16px;
+    position: static;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    backdrop-filter: none;
   }
   .lobbyActions > div {
     display: grid;
-    grid-template-columns: 1fr 1.5fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 8px;
   }
-  .lobbyActions button {
+  .lobbyActions > div > button {
     min-width: 0;
-  }
-  .inviteToast {
-    right: 16px;
-    left: 16px;
-    max-width: none;
+    padding-inline: 8px;
+    white-space: nowrap;
   }
   .play {
     padding: 16px 12px max(12px, env(safe-area-inset-bottom));

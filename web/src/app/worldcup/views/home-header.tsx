@@ -21,6 +21,7 @@ export function HomeHeader({
   onLogin,
   onLogout,
   onShare,
+  shareLabel,
 }: {
   authUser: AuthUser | null;
   onBack?: () => void;
@@ -31,6 +32,7 @@ export function HomeHeader({
   onLogin: () => void;
   onLogout: () => void;
   onShare: () => void;
+  shareLabel: string;
 }) {
   return (
     <header
@@ -66,8 +68,8 @@ export function HomeHeader({
             type="button"
             className={styles.shareButton}
             onClick={onShare}
-            aria-label="홈 링크 공유"
-            title="홈 링크 공유"
+            aria-label={shareLabel}
+            title={shareLabel}
           >
             <Share2 size={18} aria-hidden="true" />
           </button>
