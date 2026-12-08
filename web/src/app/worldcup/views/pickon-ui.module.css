@@ -151,22 +151,6 @@
 .rankingList {
   overflow: hidden;
 }
-.rankingNotice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  border: 1px solid #dce9f0;
-  border-radius: 12px;
-  background: #f0f7fb;
-  color: #426579;
-  font-size: 13px;
-  line-height: 1.6;
-}
-.rankingNotice svg {
-  flex-shrink: 0;
-}
 .rankRow {
   width: 100%;
   display: grid;
@@ -180,6 +164,9 @@
 }
 .rankRow:last-child {
   border-bottom: 0;
+}
+.rankRow.unrankedRow {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .rankRow:hover {
   background: #f6f9fb;
