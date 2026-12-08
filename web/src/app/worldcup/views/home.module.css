@@ -407,12 +407,15 @@
 }
 .soloButton {
   border: 1px solid var(--home-line);
-  background: #f7f9fa;
+  background: white;
   color: #536674;
 }
 .joinButton {
-  background: #dceef7;
-  color: #245a7a;
+  background: var(--pickon-action);
+  color: white;
+}
+.joinButton:hover:not(:disabled) {
+  background: var(--pickon-action-hover);
 }
 .rankingButton {
   display: inline-flex;

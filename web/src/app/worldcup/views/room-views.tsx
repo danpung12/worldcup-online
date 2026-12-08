@@ -900,8 +900,13 @@ export function ResultView({
   return (
     <section className={ui.result}>
       <header className={ui.resultHeading}>
-        <p className={ui.resultBadge}>
-          <Trophy size={18} aria-hidden="true" />
+        <p className={`${ui.resultBadge} ${winner ? ui.championBadge : ""}`}>
+          <span className={ui.trophyMark} aria-hidden="true">
+            <Trophy size={18} />
+            {winner && [0, 60, 120, 180, 240, 300].map((angle) => (
+              <i key={angle} className={ui.goldSpark} style={{ rotate: `${angle}deg` }} />
+            ))}
+          </span>
           {winner ? "최종 우승" : "최종 결과"}
         </p>
         <h1>{winner?.name ?? "우승자 확인 중"}</h1>

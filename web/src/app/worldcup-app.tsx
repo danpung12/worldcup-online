@@ -1368,7 +1368,7 @@ function SoloStartModal({
       )}
 
       <button
-        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:h-14"
+        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-(--pickon-action) text-[17px] tracking-[-0.374px] text-white enabled:hover:bg-(--pickon-action-hover) active:scale-95 disabled:opacity-55 md:h-14"
         type="button"
         disabled={isStarting}
         onClick={() => onStart(selectedRoundSize)}
