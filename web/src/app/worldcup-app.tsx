@@ -366,6 +366,8 @@ export default function WorldcupApp({
   const [isRestoringRoom, setIsRestoringRoom] = useState(
     Boolean(initialRoomCode && !skipRoomRestore),
   );
+  const [failedRestoreCode, setFailedRestoreCode] = useState<string | null>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [roomMode, setRoomMode] = useState<RoomMode>("multi");
   const {
     messages: chatMessages,
@@ -699,6 +701,7 @@ export default function WorldcupApp({
 
       if (!storedMember) {
         if (!isCanceled) {
+          setFailedRestoreCode(null);
           setIsRestoringRoom(false);
           setView("profile");
         }
@@ -723,6 +726,7 @@ export default function WorldcupApp({
         }
 
         applyRoomState(state);
+        setFailedRestoreCode(null);
         setStoredRoomMember(roomCodeToRestore, {
           avatar: state.member.avatar ?? memberToRestore.avatar,
           memberId: state.member.id,
@@ -730,8 +734,9 @@ export default function WorldcupApp({
         setIsRestoringRoom(false);
       } catch {
         if (!isCanceled) {
+          // 저장된 참가자는 기존 방에서 재연결해 중복 입장을 막는다.
+          setFailedRestoreCode(roomCodeToRestore);
           setIsRestoringRoom(false);
-          setView("profile");
         }
       }
     }
@@ -741,7 +746,7 @@ export default function WorldcupApp({
     return () => {
       isCanceled = true;
     };
-  }, [applyRoomState, initialRoomCode, setView, skipRoomRestore]);
+  }, [applyRoomState, initialRoomCode, restoreAttempt, setView, skipRoomRestore]);
 
   useEffect(() => {
     const offGameUpdate = onGameUpdate((update) => {
@@ -798,7 +803,7 @@ export default function WorldcupApp({
 
     if (
       selectedItemId === selectItemId ||
-      pendingVoteItemIdRef.current === selectItemId
+      pendingVoteItemIdRef.current !== null
     ) {
       return;
     }
@@ -827,7 +832,10 @@ export default function WorldcupApp({
       // in flight. Only apply an ack to the match that submitted the vote.
       if (currentMatchIdRef.current === votedMatchId) applyGameUpdate(update);
     } catch {
-      if (currentMatchIdRef.current !== votedMatchId) return;
+      if (currentMatchIdRef.current !== votedMatchId || pendingVoteItemIdRef.current !== selectItemId) return;
+      // ACK보다 먼저 수신한 서버의 확정 투표는 되돌리지 않는다.
+      if (confirmedVotesRef.current?.matchId === votedMatchId &&
+          confirmedVotesRef.current?.choices.get(currentMember.memberId) === selectItemId) return;
       setIsVoting(false);
       setSelectedItemId(previousSelectedItemId);
 
@@ -839,7 +847,9 @@ export default function WorldcupApp({
       } else {
         removeVoteStamp(currentMember.memberId);
       }
-      setGameNotice("투표에 실패했습니다. 이미 투표했거나 현재 매치가 바뀌었을 수 있습니다.");
+      setGameNotice(previousSelectedItemId !== null
+        ? "선택을 바꾸지 못했어요. 이전 선택을 유지했어요."
+        : "투표를 전달하지 못했어요. 다시 선택해주세요.");
     } finally {
       if (currentMatchIdRef.current === votedMatchId && pendingVoteItemIdRef.current === selectItemId) {
         pendingVoteItemIdRef.current = null;
@@ -1103,6 +1113,22 @@ export default function WorldcupApp({
 
   if (isRestoringRoom) {
     return <RoomRestoreLoading />;
+  }
+  if (failedRestoreCode && failedRestoreCode === initialRoomCode) {
+    return (
+      <main className="grid min-h-dvh place-items-center px-5">
+        <section className="w-full max-w-sm rounded-2xl border border-[#e2e9ed] bg-white p-5">
+          <h1 role="alert" className="text-xl font-semibold">참여하던 방에 연결하지 못했어요.</h1>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="btn-primary" onClick={() => {
+              setIsRestoringRoom(true);
+              setRestoreAttempt((attempt) => attempt + 1);
+            }}>다시 연결</button>
+            <button type="button" className="btn-secondary" onClick={handleBackToHome}>홈으로</button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (

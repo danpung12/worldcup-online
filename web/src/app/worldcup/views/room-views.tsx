@@ -291,7 +291,10 @@ export function PlayView({
           <p className={ui.roundLabel}>
             <Trophy size={17} aria-hidden="true" /> {roundLabel}
           </p>
-          {isWaitingForOthers && (
+          {isWaitingForOthers && notice && !isTieActive && (
+            <span className={ui.playHint} role="alert">{notice}</span>
+          )}
+          {isWaitingForOthers && !notice && (
             <span className={ui.playHint}>
               선택 완료 · 친구들을 기다리는 중{".".repeat(waitingDotCount)}
             </span>
