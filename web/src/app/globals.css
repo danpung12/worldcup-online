@@ -4,6 +4,10 @@
 :root {
   --background: #f8fafc;
   --foreground: #0b1624;
+  --pickon-action: #17618c;
+  --pickon-action-hover: #124e72;
+  --pickon-gold: #865709;
+  --pickon-gold-surface: #fff5db;
 }
 
 @theme inline {

@@ -10,7 +10,6 @@ import {
 import {
   Loader2,
   Play,
-  Trophy,
   X,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,8 +30,10 @@ import {
 import {
   apiBaseUrl,
   fetchWorldcupGames,
+  mapBackendGame,
   mockGames,
   queryKeys,
+  type BackendWorldcupGame,
 } from "@/lib/worldcup";
 import { logoutAuth, type AuthUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
@@ -42,8 +43,8 @@ import { HomeView } from "./worldcup/views/home-view";
 import { HomeHeader } from "./worldcup/views/home-header";
 import homeStyles from "./worldcup/views/home.module.css";
 import { getAvatarForName, ProfileView } from "./worldcup/views/profile-view";
-import { RankingView } from "./worldcup/views/ranking-view";
-import { getDefaultRoundSize, LobbyView, PlayView, ResultView } from "./worldcup/views/room-views";
+import { RankingScreen } from "./worldcup/views/ranking-view";
+import { getDefaultRoundSize, getRoundSizeOptions, LobbyView, PlayView, ResultView } from "./worldcup/views/room-views";
 import { getConfirmedMatchWinner, getGameTransitionKey } from "./worldcup/views/match-winner";
 import { useMatchReveal } from "./worldcup/views/use-match-reveal";
 import { useRoomChat } from "./worldcup/views/use-room-chat";
@@ -328,6 +329,7 @@ export default function WorldcupApp({
     isError: hasGamesError,
     isPlaceholderData: isGamesPlaceholder,
     isFetching: isGamesFetching,
+    refetch: retryGames,
   } = useQuery({
     queryKey: queryKeys.games,
     queryFn: fetchWorldcupGames,
@@ -357,10 +359,14 @@ export default function WorldcupApp({
   const [gameNotice, setGameNotice] = useState<string | null>(null);
   const [activeRoundSize, setActiveRoundSize] = useState<number | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [joiningId, setJoiningId] = useState<number | null>(null);
+  const joiningRoom = useRef(false);
   const [isVoting, setIsVoting] = useState(false);
   const [isRestoringRoom, setIsRestoringRoom] = useState(
     Boolean(initialRoomCode && !skipRoomRestore),
   );
+  const [failedRestoreCode, setFailedRestoreCode] = useState<string | null>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [roomMode, setRoomMode] = useState<RoomMode>("multi");
   const {
     messages: chatMessages,
@@ -387,9 +393,13 @@ export default function WorldcupApp({
     choices: Map<number, number>;
   } | null>(null);
   const activeView = initialView ?? view;
+  const inviteCode = activeView === "lobby" ? roomCode ?? initialRoomCode : null;
   const activeSelectedGameId = initialGameId ?? selectedGameId;
-  const selectedGame =
-    games.find((game) => game.id === activeSelectedGameId) ?? games[0] ?? mockGames[0];
+  const cachedDetail = queryClient.getQueryData<BackendWorldcupGame>(queryKeys.gameDetail(activeSelectedGameId));
+  const catalogGame = games.find((game) => game.id === activeSelectedGameId);
+  const selectedGame = cachedDetail && (!catalogGame || isGamesPlaceholder || hasGamesError)
+    ? mapBackendGame(cachedDetail)
+    : catalogGame ?? games[0] ?? mockGames[0];
   const soloSetupGame = games.find((game) => game.id === soloSetupGameId) ?? null;
   const currentPlayer = currentMember
     ? players.find((player) => player.id === currentMember.memberId)
@@ -690,6 +700,7 @@ export default function WorldcupApp({
 
       if (!storedMember) {
         if (!isCanceled) {
+          setFailedRestoreCode(null);
           setIsRestoringRoom(false);
           setView("profile");
         }
@@ -714,6 +725,7 @@ export default function WorldcupApp({
         }
 
         applyRoomState(state);
+        setFailedRestoreCode(null);
         setStoredRoomMember(roomCodeToRestore, {
           avatar: state.member.avatar ?? memberToRestore.avatar,
           memberId: state.member.id,
@@ -721,8 +733,9 @@ export default function WorldcupApp({
         setIsRestoringRoom(false);
       } catch {
         if (!isCanceled) {
+          // 저장된 참가자는 기존 방에서 재연결해 중복 입장을 막는다.
+          setFailedRestoreCode(roomCodeToRestore);
           setIsRestoringRoom(false);
-          setView("profile");
         }
       }
     }
@@ -732,7 +745,7 @@ export default function WorldcupApp({
     return () => {
       isCanceled = true;
     };
-  }, [applyRoomState, initialRoomCode, setView, skipRoomRestore]);
+  }, [applyRoomState, initialRoomCode, restoreAttempt, setView, skipRoomRestore]);
 
   useEffect(() => {
     const offGameUpdate = onGameUpdate((update) => {
@@ -789,7 +802,7 @@ export default function WorldcupApp({
 
     if (
       selectedItemId === selectItemId ||
-      pendingVoteItemIdRef.current === selectItemId
+      pendingVoteItemIdRef.current !== null
     ) {
       return;
     }
@@ -818,7 +831,10 @@ export default function WorldcupApp({
       // in flight. Only apply an ack to the match that submitted the vote.
       if (currentMatchIdRef.current === votedMatchId) applyGameUpdate(update);
     } catch {
-      if (currentMatchIdRef.current !== votedMatchId) return;
+      if (currentMatchIdRef.current !== votedMatchId || pendingVoteItemIdRef.current !== selectItemId) return;
+      // ACK보다 먼저 수신한 서버의 확정 투표는 되돌리지 않는다.
+      if (confirmedVotesRef.current?.matchId === votedMatchId &&
+          confirmedVotesRef.current?.choices.get(currentMember.memberId) === selectItemId) return;
       setIsVoting(false);
       setSelectedItemId(previousSelectedItemId);
 
@@ -830,7 +846,9 @@ export default function WorldcupApp({
       } else {
         removeVoteStamp(currentMember.memberId);
       }
-      setGameNotice("투표에 실패했습니다. 이미 투표했거나 현재 매치가 바뀌었을 수 있습니다.");
+      setGameNotice(previousSelectedItemId !== null
+        ? "선택을 바꾸지 못했어요. 이전 선택을 유지했어요."
+        : "투표를 전달하지 못했어요. 다시 선택해주세요.");
     } finally {
       if (currentMatchIdRef.current === votedMatchId && pendingVoteItemIdRef.current === selectItemId) {
         pendingVoteItemIdRef.current = null;
@@ -869,7 +887,7 @@ export default function WorldcupApp({
 
   async function enterRoomWithProfile(
     profile: Pick<Player, "name" | "avatar">,
-    gameId = selectedGame.id,
+    gameId = selectedGameId,
   ) {
     setRoomMode("multi");
     resetChatMessages();
@@ -923,6 +941,7 @@ export default function WorldcupApp({
     setStoredRoomMode(nextRoomCode, "multi");
     router.replace(`/room/${nextRoomCode}?fresh=1`);
     resetChatMessages();
+    selectGame(gameId, "lobby");
     enterLobby(
       nextRoomCode,
       mapRoomMembers(
@@ -1000,20 +1019,27 @@ export default function WorldcupApp({
   }
 
   async function handleGameJoin(gameId: number) {
+    if (joiningRoom.current) return;
     setRoomMode("multi");
-    selectGame(gameId, authUser ? "home" : "profile");
-
     if (!authUser) {
+      selectGame(gameId, "profile");
       if (initialView) {
         router.replace("/");
       }
       return;
     }
 
+    // 방 생성 응답을 받기 전의 연속 탭도 같은 요청으로 처리한다.
+    joiningRoom.current = true;
+    setJoiningId(gameId);
     try {
       await enterRoomWithProfile(getAuthProfile(authUser), gameId);
     } catch {
       selectGame(gameId, "profile");
+      if (initialView) router.replace("/");
+    } finally {
+      joiningRoom.current = false;
+      setJoiningId(null);
     }
   }
 
@@ -1037,12 +1063,19 @@ export default function WorldcupApp({
     router.push("/create");
   }
 
-  async function handleShareHomeUrl() {
-    const homeUrl = `${window.location.origin}/`;
-
+  // 대기실은 방 초대 주소를, 랭킹은 현재 월드컵의 랭킹 주소를 공유한다.
+  async function handleShareLink() {
     try {
-      await copyTextToClipboard(homeUrl);
-      setShareToastMessage("링크가 복사되었습니다");
+      if (activeView === "lobby" && !inviteCode) {
+        setShareToastMessage("초대할 방을 찾을 수 없습니다");
+      } else if (activeView === "ranking") {
+        await copyTextToClipboard(new URL(window.location.pathname, window.location.origin).href);
+        setShareToastMessage("랭킹 링크를 복사했어요");
+      } else {
+        const path = inviteCode ? `/room/${encodeURIComponent(inviteCode)}` : "/";
+        await copyTextToClipboard(new URL(path, window.location.origin).href);
+        setShareToastMessage(inviteCode ? "초대 링크를 복사했습니다" : "링크가 복사되었습니다");
+      }
     } catch {
       setShareToastMessage("링크 복사에 실패했습니다");
     }
@@ -1083,10 +1116,26 @@ export default function WorldcupApp({
   if (isRestoringRoom) {
     return <RoomRestoreLoading />;
   }
+  if (failedRestoreCode && failedRestoreCode === initialRoomCode) {
+    return (
+      <main className="grid min-h-dvh place-items-center px-5">
+        <section className="w-full max-w-sm rounded-2xl border border-[#e2e9ed] bg-white p-5">
+          <h1 role="alert" className="text-xl font-semibold">참여하던 방에 연결하지 못했어요.</h1>
+          <div className="mt-4 flex gap-2">
+            <button type="button" className="btn-primary" onClick={() => {
+              setIsRestoringRoom(true);
+              setRestoreAttempt((attempt) => attempt + 1);
+            }}>다시 연결</button>
+            <button type="button" className="btn-secondary" onClick={handleBackToHome}>홈으로</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main
-      className={homeStyles.shell}
+      className={`${homeStyles.shell} ${activeView === "lobby" ? homeStyles.lobbyShell : ""}`}
     >
       <div
         className="min-h-screen w-full"
@@ -1100,7 +1149,8 @@ export default function WorldcupApp({
           onCreate={handleCreateClick}
           onLogin={handleLogin}
           onLogout={handleLogout}
-          onShare={handleShareHomeUrl}
+          onShare={handleShareLink}
+          shareLabel={activeView === "lobby" ? "방 초대 링크 복사" : activeView === "ranking" ? "랭킹 링크 복사" : "홈 링크 공유"}
         />
 
         {activeView === "home" && (
@@ -1108,6 +1158,8 @@ export default function WorldcupApp({
             games={games}
             hasBackendError={hasGamesError}
             isLoading={isGamesPlaceholder && isGamesFetching}
+            joiningId={joiningId}
+            onRetry={() => void retryGames()}
             onJoin={handleGameJoin}
             onRanking={(id) => {
               router.push(`/ranking/${id}`);
@@ -1124,7 +1176,7 @@ export default function WorldcupApp({
         )}
         {activeView === "profile" && (
           <ProfileView
-            game={selectedGame}
+            gameTitle={initialRoomCode ? undefined : selectedGame.title}
             mode={roomMode}
             onComplete={handleProfileComplete}
           />
@@ -1133,7 +1185,7 @@ export default function WorldcupApp({
           <LobbyView
             currentMemberId={currentMember?.memberId ?? null}
             game={selectedGame}
-            roomCode={roomCode ?? initialRoomCode ?? "-----"}
+            onInvite={handleShareLink}
             isCurrentHost={isCurrentHost}
             isStarting={isStarting}
             messages={chatMessages}
@@ -1170,10 +1222,11 @@ export default function WorldcupApp({
           />
         )}
         {activeView === "ranking" && (
-          <RankingView
+          <RankingScreen
             authUser={authUser}
-            game={selectedGame}
-            onJoin={() => handleGameJoin(selectedGame.id)}
+            gameId={initialGameId ?? 0}
+            joining={joiningId !== null}
+            onJoin={handleGameJoin}
           />
         )}
 
@@ -1249,94 +1302,85 @@ function SoloStartModal({
   onCancel: () => void;
   onStart: (roundSize?: number) => void;
 }) {
-  const roundOptions = [8, 16, 32, 64, 128].filter((roundSize) => roundSize <= game.participants);
-  const defaultRoundSize = getDefaultRoundSize(game.participants);
-  const [selectedRoundSize, setSelectedRoundSize] = useState<number | undefined>(defaultRoundSize);
+  const roundOptions = getRoundSizeOptions(game.participants);
+  // 혼자 하기는 32강으로 시작하고, 후보가 적으면 가능한 최대 라운드를 제안한다.
+  const [selectedRoundSize, setSelectedRoundSize] = useState(() =>
+    getDefaultRoundSize(Math.min(game.participants, 32)),
+  );
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const startLabel = selectedRoundSize ? `${selectedRoundSize}강 시작` : "전체 후보로 시작";
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/38 px-4 backdrop-blur-sm">
-      <section className="w-full max-w-[390px] rounded-[18px] border border-[#e2e9ed] bg-white px-5 py-5 md:max-w-[560px] md:px-7 md:py-7">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
-              혼자 시작하기
-            </p>
-            <h2 className="mt-1 line-clamp-2 text-[28px] font-semibold leading-[1.12] tracking-[-0.374px] text-[#25343e] md:text-[34px]">
-              {game.title}
-            </h2>
-          </div>
-          <button
-            className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
-            type="button"
-            aria-label="혼자 시작 닫기"
-            disabled={isStarting}
-            onClick={onCancel}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="mt-5 rounded-[18px] bg-[#f1f6f9] px-4 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[15px] font-semibold leading-[1.3] tracking-[-0.224px] text-[#25343e]">
-                시작 라운드
-              </p>
-              <p className="mt-1 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#63727c]">
-                후보 {game.participants.toLocaleString()}개
-              </p>
-            </div>
-            <Trophy className="size-5 shrink-0 text-[#27729b]" />
-          </div>
-
-          {roundOptions.length > 0 ? (
-            <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3">
-              {roundOptions.map((roundSize) => (
-                <button
-                  key={roundSize}
-                  className={`h-11 rounded-xl border text-[15px] tracking-[-0.224px] active:scale-95 ${
-                    selectedRoundSize === roundSize
-                      ? "border-[#27729b] bg-[#dceef7] text-[#245a7a]"
-                      : "border-[#dce5eb] bg-white text-[#25343e]"
-                  }`}
-                  type="button"
-                  disabled={isStarting}
-                  onClick={() => setSelectedRoundSize(roundSize)}
-                >
-                  {roundSize}강
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-4 rounded-2xl bg-white px-4 py-4 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
-              후보가 8개 미만이라 전체 후보로 시작합니다.
-            </div>
-          )}
-        </div>
-
-        {errorMessage && (
-          <p className="mt-3 rounded-2xl bg-[#fff8ef] px-4 py-3 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#8a4b00]">
-            {errorMessage}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="solo-start-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isStarting) onCancel();
+      }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[390px] overflow-y-auto rounded-[18px] border border-[#e2e9ed] bg-white p-5 backdrop:bg-black/38 backdrop:backdrop-blur-sm md:max-w-[560px] md:p-7"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
+            혼자 시작하기
           </p>
-        )}
-
+          <h2 id="solo-start-title" className="mt-1 line-clamp-2 text-[28px] font-semibold leading-[1.12] tracking-[-0.374px] text-[#25343e] md:text-[34px]">
+            {game.title}
+          </h2>
+        </div>
         <button
-          className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:h-14"
+          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
           type="button"
+          aria-label="혼자 시작 닫기"
           disabled={isStarting}
-          onClick={() => onStart(selectedRoundSize)}
+          onClick={onCancel}
         >
-          {isStarting ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Play className="size-4 fill-current" />
-          )}
-          {isStarting ? "시작 중" : startLabel}
+          <X className="size-4" />
         </button>
-      </section>
-    </div>
+      </div>
+
+      {roundOptions.length > 0 && (
+        <label className="mt-5 flex items-center justify-between gap-3 text-[15px] font-semibold text-[#25343e]">
+          시작 라운드
+          <select
+            className="h-11 rounded-xl border border-[#dce5eb] bg-white px-3 text-base"
+            value={selectedRoundSize}
+            disabled={isStarting}
+            onChange={(event) => setSelectedRoundSize(Number(event.target.value))}
+          >
+            {roundOptions.map((size) => (
+              <option key={size} value={size}>{size}강</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {errorMessage && (
+        <p className="mt-3 rounded-2xl bg-[#fff8ef] px-4 py-3 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#8a4b00]">
+          {errorMessage}
+        </p>
+      )}
+
+      <button
+        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-(--pickon-action) text-[17px] tracking-[-0.374px] text-white enabled:hover:bg-(--pickon-action-hover) active:scale-95 disabled:opacity-55 md:h-14"
+        type="button"
+        disabled={isStarting}
+        onClick={() => onStart(selectedRoundSize)}
+      >
+        {isStarting ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Play className="size-4 fill-current" />
+        )}
+        {isStarting ? "시작 중" : selectedRoundSize ? "시작하기" : "전체 후보로 시작"}
+      </button>
+    </dialog>
   );
 }
 
@@ -1668,7 +1712,7 @@ function LoginRequiredModal({
 
 function AppToast({ message }: { message: string }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 md:bottom-8">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 md:bottom-8">
       <div className="rounded-xl bg-[#25343e] px-5 py-3 text-[14px] leading-none tracking-[-0.224px] text-white">
         {message}
       </div>

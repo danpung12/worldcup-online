@@ -1265,6 +1265,8 @@ function CreateWorldcupForm({
   const [isCreated, setIsCreated] = useState(false);
   const uploaded = useRef(new Map<number, { file: File; url: string }>());
   const bulkInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const missingCandidateInput = useRef<HTMLInputElement>(null);
   const createPreview = useImagePreviews();
   const hasDraft = Boolean(
     title ||
@@ -1284,6 +1286,17 @@ function CreateWorldcupForm({
       ? `후보 ${incompleteIndex + 1}의 ${!items[incompleteIndex].name.trim() ? "이름을 입력" : "이미지를 선택"}해주세요.`
       : null;
   const canSubmit = ready && !missing && items.length >= 2;
+  const missingItem = items[incompleteIndex];
+  const candidateAction = missingItem
+    ? `후보 ${incompleteIndex + 1} ${missingItem.name.trim() ? "이미지" : "이름"} 채우기`
+    : null;
+
+  // 카드가 많은 폼에서도 실제 누락 필드에 키보드 포커스를 둔다.
+  function focusMissingCandidate() {
+    const input = missingCandidateInput.current;
+    input?.closest("[data-candidate]")?.scrollIntoView({ block: "center" });
+    input?.focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -1565,6 +1578,7 @@ function CreateWorldcupForm({
               <input
                 className="mt-2 h-12 w-full rounded-xl border border-[#dce5eb] bg-white px-4 text-[17px] tracking-[-0.374px] outline-none transition focus:border-[#27729b] focus:ring-4 focus:ring-[#27729b]/10"
                 placeholder="예: 내 최애 간식 월드컵"
+                ref={titleInput}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
               />
@@ -1587,12 +1601,13 @@ function CreateWorldcupForm({
             <div className={ui.candidateToolbar}>
               <div>
                 <h2 className={ui.editorSectionTitle}>
-                  <span>02</span> 후보 모으기
+                  <span>02</span> 후보 모으기 <small>완료 {completeCount}/{items.length}</small>
                 </h2>
-                <p className="mt-1 text-[14px] tracking-[-0.224px] text-[#63727c]">
-                  등록 준비 {completeCount}/{items.length}개 · 이름과 이미지가
-                  필요해요.
-                </p>
+                {missingItem && (
+                  <button className={ui.missingFieldLink} type="button" onClick={focusMissingCandidate}>
+                    미완성 후보로 이동
+                  </button>
+                )}
               </div>
               <div className={ui.candidateToolbarActions}>
                 <input
@@ -1638,6 +1653,7 @@ function CreateWorldcupForm({
               {items.map((item, index) => (
                 <div
                   key={item.id}
+                  data-candidate
                   className="rounded-2xl border border-[#eeeeef] p-3 outline-none transition focus-within:border-[#b9b9bf] focus:border-[#b9b9bf]"
                   tabIndex={0}
                   onPasteCapture={(event) => handleItemPaste(item.id, event)}
@@ -1654,6 +1670,7 @@ function CreateWorldcupForm({
                     <input
                       className="h-11 w-full rounded-xl border border-[#dce5eb] bg-white px-3 text-[15px] tracking-[-0.224px] outline-none transition focus:border-[#27729b] focus:ring-4 focus:ring-[#27729b]/10"
                       aria-label={`후보 ${index + 1} 이름`}
+                      ref={item === missingItem && !item.name.trim() ? missingCandidateInput : undefined}
                       placeholder="후보 이름"
                       value={item.name}
                       onChange={(event) =>
@@ -1694,13 +1711,15 @@ function CreateWorldcupForm({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <label className={fileButtonClass}>
+                      <label className={`${fileButtonClass} focus-within:ring-2 focus-within:ring-[#27729b]`}>
                         <ImagePlus className="size-4" />
                         이미지 선택
                         <input
                           className="sr-only"
                           type="file"
                           accept="image/*"
+                          aria-label={`후보 ${index + 1} 이미지 선택`}
+                          ref={item === missingItem && item.name.trim() ? missingCandidateInput : undefined}
                           onChange={(event) => {
                             const file = event.target.files?.[0] ?? null;
                             updateItemFile(item.id, file);
@@ -1746,9 +1765,12 @@ function CreateWorldcupForm({
 
         <div className={ui.editorActions}>
           <p className={ui.editorHint}>
-            {!isSubmitting && !isCreated
-              ? (missing ?? "모든 후보가 준비됐어요.")
-              : ""}
+            {!isSubmitting && !isCreated && (missing ? (
+              <button className={ui.missingFieldLink} type="button" disabled={!ready}
+                onClick={title.trim() ? focusMissingCandidate : () => titleInput.current?.focus()}>
+                {title.trim() ? candidateAction : "월드컵 제목 채우기"}
+              </button>
+            ) : "모든 후보가 준비됐어요.")}
           </p>
           <button
             className={ui.secondary}

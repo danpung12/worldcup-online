@@ -18,7 +18,10 @@ import {
   createWorldcupComment,
   deleteWorldcupComment,
   fetchWorldcupComments,
+  fetchWorldcupGameDetail,
+  mapBackendGame,
   queryKeys,
+  WorldcupNotFoundError,
   type WorldcupComment,
   type WorldcupGame,
 } from "@/lib/worldcup";
@@ -26,18 +29,61 @@ import { ExpandedMedia, MediaPreview } from "./media-preview";
 import { PageIntro } from "./pickon-ui";
 import ui from "./pickon-ui.module.css";
 
-export function RankingView({
+// URL의 게임을 확인한 후에만 랭킹과 참여 버튼을 표시한다.
+export function RankingScreen({ gameId, authUser, onJoin, joining }: {
+  gameId: number;
+  authUser: AuthUser | null;
+  onJoin: (id: number) => void;
+  joining: boolean;
+}) {
+  const validId = Number.isSafeInteger(gameId) && gameId > 0;
+  const detail = useQuery({
+    queryKey: queryKeys.gameDetail(gameId),
+    queryFn: () => fetchWorldcupGameDetail(gameId),
+    enabled: validId,
+    retry: false,
+    select: mapBackendGame,
+  });
+  if (validId && detail.data?.id === gameId && !detail.isError) {
+    return (
+      <RankingView
+        key={gameId}
+        game={detail.data}
+        authUser={authUser}
+        joining={joining}
+        onJoin={() => onJoin(gameId)}
+      />
+    );
+  }
+  const missing = !validId || detail.error instanceof WorldcupNotFoundError;
+  const loading = validId && detail.isPending;
+  return (
+    <section className={ui.content}>
+      <h1 role="status">{missing ? "월드컵을 찾을 수 없습니다." : loading
+        ? "랭킹을 불러오는 중…" : "랭킹을 불러오지 못했습니다."}</h1>
+      {!missing && !loading && (
+        <button type="button" className={ui.secondary} onClick={() => void detail.refetch()}>다시 불러오기</button>
+      )}
+    </section>
+  );
+}
+
+function RankingView({
   authUser,
   game,
+  joining,
   onJoin,
 }: {
   authUser: AuthUser | null;
   game: WorldcupGame;
+  joining: boolean;
   onJoin: () => void;
 }) {
   const [expandedRank, setExpandedRank] = useState<
     WorldcupGame["ranking"][number] | null
   >(null);
+  const [expanded, setExpanded] = useState(false);
+  const visibleRanks = expanded ? game.ranking : game.ranking.slice(0, 10);
   const hasNoWins =
     game.ranking.length > 0 && game.ranking.every((rank) => rank.wins === 0);
 
@@ -50,13 +96,11 @@ export function RankingView({
           </>
         }
         title={game.title}
-        description={
-          hasNoWins
-            ? undefined
-            : "마지막까지 선택받은 후보들을 만나보세요."
-        }
       />
       <div className={ui.content}>
+        <button className={`${ui.primary} mb-4`} type="button" disabled={joining} onClick={onJoin}>
+          <Play size={15} aria-hidden="true" /> {joining ? "방 만드는 중" : "함께하기"}
+        </button>
         <div className={ui.rankingSummary}>
           <h2 className={ui.sectionLabel}>
             전체 순위 <span>{game.ranking.length}</span>
@@ -72,7 +116,7 @@ export function RankingView({
           {game.ranking.length === 0 && (
             <p className={ui.empty}>아직 등록된 후보가 없습니다.</p>
           )}
-          {game.ranking.map((rank, index) => (
+          {visibleRanks.map((rank, index) => (
             <button
               key={`${rank.name}-${index}`}
               className={`${ui.rankRow} ${index === 0 && rank.wins > 0 ? ui.rankLeader : ""}`}
@@ -100,11 +144,12 @@ export function RankingView({
             </button>
           ))}
         </div>
-        <div className={ui.rankingCta}>
-          <button className={ui.primary} type="button" onClick={onJoin}>
-            <Play size={15} aria-hidden="true" /> 함께하기
+        {game.ranking.length > 10 && (
+          <button className={`${ui.secondary} mt-3 w-full`} type="button" aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}>
+            {expanded ? "상위 10명만 보기" : `전체 ${game.ranking.length}명 보기`}
           </button>
-        </div>
+        )}
         <CommentSection
           key={`${game.id}:${authUser?.id ?? "guest"}:${authUser?.nickname ?? "익명"}`}
           authUser={authUser}
