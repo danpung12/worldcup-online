@@ -30,10 +30,10 @@ import {
 import {
   apiBaseUrl,
   fetchWorldcupGames,
+  fetchWorldcupGameDetail,
   mapBackendGame,
   mockGames,
   queryKeys,
-  type BackendWorldcupGame,
 } from "@/lib/worldcup";
 import { logoutAuth, type AuthUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
@@ -324,8 +324,10 @@ export default function WorldcupApp({
 }: WorldcupAppProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const view = useWorldcupStore((state) => state.view);
+  const activeView = initialView ?? view;
   const {
-    data: games = mockGames,
+    data: games,
     isError: hasGamesError,
     isPlaceholderData: isGamesPlaceholder,
     isFetching: isGamesFetching,
@@ -333,12 +335,12 @@ export default function WorldcupApp({
   } = useQuery({
     queryKey: queryKeys.games,
     queryFn: fetchWorldcupGames,
+    enabled: activeView === "home" && !initialRoomCode,
     placeholderData: mockGames,
     retry: false,
     staleTime: 60_000,
   });
 
-  const view = useWorldcupStore((state) => state.view);
   const selectedGameId = useWorldcupStore((state) => state.selectedGameId);
   const roomCode = useWorldcupStore((state) => state.roomCode);
   const players = useWorldcupStore((state) => state.players);
@@ -347,6 +349,7 @@ export default function WorldcupApp({
   const enterLobby = useWorldcupStore((state) => state.enterLobby);
   const setRoomContext = useWorldcupStore((state) => state.setRoomContext);
   const setPlayers = useWorldcupStore((state) => state.setPlayers);
+  const authLoaded = useAuthStore((state) => state.isLoaded);
   const authUser = useAuthStore((state) => state.user);
   const setLoggedOut = useAuthStore((state) => state.setLoggedOut);
   const [currentMember, setCurrentMember] = useState<{
@@ -361,6 +364,8 @@ export default function WorldcupApp({
   const [isStarting, setIsStarting] = useState(false);
   const [joiningId, setJoiningId] = useState<number | null>(null);
   const joiningRoom = useRef(false);
+  const startingSolo = useRef(false);
+  const [roomGame, setRoomGame] = useState<{ code: string; id?: number } | null>(null);
   const [isVoting, setIsVoting] = useState(false);
   const [isRestoringRoom, setIsRestoringRoom] = useState(
     Boolean(initialRoomCode && !skipRoomRestore),
@@ -392,15 +397,29 @@ export default function WorldcupApp({
     matchId: number;
     choices: Map<number, number>;
   } | null>(null);
-  const activeView = initialView ?? view;
   const inviteCode = activeView === "lobby" ? roomCode ?? initialRoomCode : null;
-  const activeSelectedGameId = initialGameId ?? selectedGameId;
-  const cachedDetail = queryClient.getQueryData<BackendWorldcupGame>(queryKeys.gameDetail(activeSelectedGameId));
-  const catalogGame = games.find((game) => game.id === activeSelectedGameId);
-  const selectedGame = cachedDetail && (!catalogGame || isGamesPlaceholder || hasGamesError)
-    ? mapBackendGame(cachedDetail)
-    : catalogGame ?? games[0] ?? mockGames[0];
-  const soloSetupGame = games.find((game) => game.id === soloSetupGameId) ?? null;
+  // 초대·복구 화면에서는 방 응답으로 확인한 게임만 조회한다.
+  const activeSelectedGameId = initialRoomCode
+    ? (roomGame?.code === initialRoomCode ? roomGame.id : undefined)
+    : initialGameId ?? selectedGameId;
+  const catalogGame = !isGamesPlaceholder && games?.find((game) => game.id === activeSelectedGameId);
+  const needsGame = activeView === "lobby" || (activeView === "play" && activeRoundSize === null);
+  const detail = useQuery({
+    queryKey: queryKeys.gameDetail(activeSelectedGameId ?? 0),
+    queryFn: async () => {
+      if (!activeSelectedGameId) throw new Error("방의 월드컵을 찾을 수 없습니다.");
+      const game = await fetchWorldcupGameDetail(activeSelectedGameId);
+      if (game.id !== activeSelectedGameId) throw new Error("방의 월드컵 정보가 일치하지 않습니다.");
+      return game;
+    },
+    enabled: needsGame && Boolean(activeSelectedGameId) && !catalogGame,
+    select: mapBackendGame,
+    refetchOnMount: false,
+    retry: false,
+  });
+  const selectedGame = catalogGame || detail.data;
+  const candidateCount = selectedGame?.participants;
+  const soloSetupGame = games?.find((game) => game.id === soloSetupGameId) ?? null;
   const currentPlayer = currentMember
     ? players.find((player) => player.id === currentMember.memberId)
     : null;
@@ -641,6 +660,7 @@ export default function WorldcupApp({
       setPlayers(
         mapRoomMembers(state.room.member, memberContext.memberId, memberContext.avatar),
       );
+      setRoomGame({ code: state.room.room_code, id: state.room.game_id });
       if (state.room.game_id) {
         selectGame(state.room.game_id, "lobby");
       }
@@ -790,10 +810,10 @@ export default function WorldcupApp({
     currentMatchIdRef.current = null;
     settledMatchIdRef.current = null;
     pendingVoteItemIdRef.current = null;
-    setActiveRoundSize(roundSize ?? selectedGame.participants);
+    setActiveRoundSize(roundSize ?? candidateCount ?? null);
     setIsStarting(true);
     startGame(roundSize ? { roundSize } : undefined);
-  }, [clearReveal, resetTieBreaker, selectedGame.participants]);
+  }, [clearReveal, resetTieBreaker, candidateCount]);
 
   async function handleVote(selectItemId: number) {
     if (!currentMember || matchReveal) {
@@ -905,6 +925,8 @@ export default function WorldcupApp({
       const nextRoomCode = result.roomCode ?? result.room.room_code;
 
       setCurrentMember(memberContext);
+      setRoomGame({ code: nextRoomCode, id: result.room.game_id });
+      if (result.room.game_id) selectGame(result.room.game_id, "lobby");
       setStoredRoomMember(nextRoomCode, memberContext);
       setStoredRoomMode(nextRoomCode, "multi");
       router.replace(`/room/${nextRoomCode}?fresh=1`);
@@ -953,10 +975,12 @@ export default function WorldcupApp({
   }
 
   async function handleSoloStart(roundSize?: number) {
-    if (!soloSetupGame) {
+    if (!soloSetupGame || !authLoaded || isStarting || startingSolo.current) {
       return;
     }
 
+    // 연속 탭이 같은 방을 두 번 생성하지 않도록 요청 전에 잠근다.
+    startingSolo.current = true;
     const profile = authUser
       ? getAuthProfile(authUser)
       : {
@@ -1011,6 +1035,8 @@ export default function WorldcupApp({
     } catch {
       setIsStarting(false);
       setSoloSetupError("게임을 시작하지 못했습니다. 잠시 후 다시 시도해주세요.");
+    } finally {
+      startingSolo.current = false;
     }
   }
 
@@ -1155,7 +1181,7 @@ export default function WorldcupApp({
 
         {activeView === "home" && (
           <HomeView
-            games={games}
+            games={games ?? mockGames}
             hasBackendError={hasGamesError}
             isLoading={isGamesPlaceholder && isGamesFetching}
             joiningId={joiningId}
@@ -1173,7 +1199,7 @@ export default function WorldcupApp({
         )}
         {activeView === "profile" && (
           <ProfileView
-            gameTitle={initialRoomCode ? undefined : selectedGame.title}
+            gameTitle={initialRoomCode ? undefined : selectedGame?.title}
             mode={roomMode}
             onComplete={handleProfileComplete}
           />
@@ -1182,6 +1208,11 @@ export default function WorldcupApp({
           <LobbyView
             currentMemberId={currentMember?.memberId ?? null}
             game={selectedGame}
+            gameLoadFailed={!activeSelectedGameId || detail.isError}
+            onRetryGame={() => {
+              if (activeSelectedGameId) void detail.refetch();
+              else setRestoreAttempt((attempt) => attempt + 1);
+            }}
             onInvite={handleShareLink}
             isCurrentHost={isCurrentHost}
             isStarting={isStarting}
@@ -1195,7 +1226,7 @@ export default function WorldcupApp({
           <PlayView
             isVoting={isVoting || Boolean(matchReveal)}
             revealedWinnerId={matchReveal?.winnerId ?? null}
-            activeRoundSize={activeRoundSize ?? getDefaultRoundSize(selectedGame.participants) ?? selectedGame.participants}
+            activeRoundSize={activeRoundSize ?? (candidateCount ? getDefaultRoundSize(candidateCount) ?? candidateCount : null)}
             isSoloMode={isSoloMode}
             messages={chatMessages}
             match={matchReveal?.match ?? currentMatch}
@@ -1243,6 +1274,7 @@ export default function WorldcupApp({
             key={soloSetupGame.id}
             errorMessage={soloSetupError}
             game={soloSetupGame}
+            authLoaded={authLoaded}
             isStarting={isStarting}
             onCancel={() => {
               setSoloSetupGameId(null);
@@ -1287,6 +1319,7 @@ function RoomRestoreLoading() {
 }
 
 function SoloStartModal({
+  authLoaded,
   errorMessage,
   game,
   isStarting,
@@ -1294,6 +1327,7 @@ function SoloStartModal({
   onStart,
 }: {
   errorMessage: string | null;
+  authLoaded: boolean;
   game: typeof mockGames[number];
   isStarting: boolean;
   onCancel: () => void;
@@ -1367,7 +1401,7 @@ function SoloStartModal({
       <button
         className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-(--pickon-action) text-[17px] tracking-[-0.374px] text-white enabled:hover:bg-(--pickon-action-hover) active:scale-95 disabled:opacity-55 md:h-14"
         type="button"
-        disabled={isStarting}
+        disabled={!authLoaded || isStarting}
         onClick={() => onStart(selectedRoundSize)}
       >
         {isStarting ? (
@@ -1375,7 +1409,7 @@ function SoloStartModal({
         ) : (
           <Play className="size-4 fill-current" />
         )}
-        {isStarting ? "시작 중" : selectedRoundSize ? "시작하기" : "전체 후보로 시작"}
+        {!authLoaded ? "로그인 상태 확인 중" : isStarting ? "시작 중" : selectedRoundSize ? "시작하기" : "전체 후보로 시작"}
       </button>
     </dialog>
   );

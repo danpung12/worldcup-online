@@ -292,7 +292,7 @@ function GameCard({
         </div>
         {!isExample && (
           <div className={styles.cardActions}>
-            <button className={styles.soloButton} type="button" disabled={!authLoaded || joiningId !== null} onClick={onStart}>
+            <button className={styles.soloButton} type="button" disabled={joiningId !== null} onClick={onStart}>
               <Play size={15} aria-hidden="true" /> 혼자 하기
             </button>
             <button className={styles.joinButton} type="button" disabled={!authLoaded || joiningId !== null} onClick={onJoin}>

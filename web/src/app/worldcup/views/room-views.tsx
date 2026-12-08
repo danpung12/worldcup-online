@@ -45,7 +45,8 @@ export function getDefaultRoundSize(candidateCount: number) {
   return getRoundSizeOptions(candidateCount).at(-1);
 }
 
-function getMatchRoundLabel(match: MatchResponse, activeRoundSize: number) {
+function getMatchRoundLabel(match: MatchResponse, activeRoundSize: number | null) {
+  if (activeRoundSize === null) return `매치 ${match.match_index}`;
   const roundSize = Math.max(
     2,
     Math.floor(activeRoundSize / 2 ** Math.max(match.round_id - 1, 0)),
@@ -60,6 +61,8 @@ function getMatchRoundLabel(match: MatchResponse, activeRoundSize: number) {
 export function LobbyView({
   currentMemberId,
   game,
+  gameLoadFailed,
+  onRetryGame,
   isCurrentHost,
   isStarting,
   messages,
@@ -69,7 +72,9 @@ export function LobbyView({
   onStart,
 }: {
   currentMemberId: number | null;
-  game: WorldcupGame;
+  game?: WorldcupGame;
+  gameLoadFailed: boolean;
+  onRetryGame: () => void;
   isCurrentHost: boolean;
   isStarting: boolean;
   messages: ChatMessage[];
@@ -81,18 +86,19 @@ export function LobbyView({
   const players = useWorldcupStore((state) => state.players);
   const [selectedRoundSize, setSelectedRoundSize] = useState<
     number | undefined
-  >(() => getDefaultRoundSize(game.participants));
+  >();
   const emptyCount = Math.max(6 - players.length, 0);
-  const roundSizeOptions = getRoundSizeOptions(game.participants);
+  const candidateCount = game?.participants ?? 0;
+  const roundSizeOptions = getRoundSizeOptions(candidateCount);
   const activeRoundSize =
     selectedRoundSize && roundSizeOptions.includes(selectedRoundSize)
       ? selectedRoundSize
-      : getDefaultRoundSize(game.participants);
-  const activeRoundLabel = activeRoundSize ? `${activeRoundSize}강` : "전체";
+      : getDefaultRoundSize(candidateCount);
+  const activeRoundLabel = game ? (activeRoundSize ? `${activeRoundSize}강` : "전체") : "—";
   const canStartWithRoundSize =
     roundSizeOptions.length > 0 ||
-    game.participants === 2 ||
-    game.participants === 4;
+    candidateCount === 2 ||
+    candidateCount === 4;
 
   return (
     <section className={ui.lobby}>
@@ -100,8 +106,9 @@ export function LobbyView({
         <p className={ui.eyebrow}>
           <Users size={15} aria-hidden="true" /> 함께하는 대기실
         </p>
-        <h1 title={game.title}>{game.title}</h1>
-        {isCurrentHost && !canStartWithRoundSize && (
+        <h1 title={game?.title}>{game?.title ?? (gameLoadFailed ? "월드컵 정보를 불러오지 못했어요." : "월드컵 정보를 불러오는 중…")}</h1>
+        {!game && gameLoadFailed && <button type="button" className={ui.secondary} onClick={onRetryGame}>다시 불러오기</button>}
+        {game && isCurrentHost && !canStartWithRoundSize && (
           <p className="text-[13px] text-[#b42318]">
             후보 수를 2개, 4개 또는 8개 이상으로 맞춰야 시작할 수 있습니다.
           </p>
@@ -240,7 +247,7 @@ export function PlayView({
   tiePhase,
   voteStamps,
 }: {
-  activeRoundSize: number;
+  activeRoundSize: number | null;
   currentMemberId: number | null;
   isSoloMode: boolean;
   isVoting: boolean;
