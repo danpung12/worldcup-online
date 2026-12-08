@@ -357,7 +357,8 @@ export default function WorldcupApp({
     memberId: number;
   } | null>(null);
   const [currentMatch, setCurrentMatch] = useState<MatchResponse | null>(null);
-  const { reveal: matchReveal, revealWinner, clearReveal } = useMatchReveal(currentMatch);
+  const { reveal: matchReveal, revealWinner, clearReveal } = useMatchReveal();
+  const visibleView = activeView === "result" && matchReveal ? "play" : activeView;
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [gameNotice, setGameNotice] = useState<string | null>(null);
   const [activeRoundSize, setActiveRoundSize] = useState<number | null>(null);
@@ -437,7 +438,7 @@ export default function WorldcupApp({
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
-  }, [activeSelectedGameId, activeView]);
+  }, [activeSelectedGameId, visibleView]);
 
   useEffect(() => {
     return () => {
@@ -1161,7 +1162,7 @@ export default function WorldcupApp({
 
   return (
     <main
-      className={`${homeStyles.shell} ${activeView === "lobby" ? homeStyles.lobbyShell : ""}`}
+      className={`${homeStyles.shell} ${activeView === "lobby" ? homeStyles.lobbyShell : ""} ${activeView === "result" ? homeStyles.resultShell : ""}`}
     >
       <div
         className="min-h-screen w-full"
@@ -1169,8 +1170,8 @@ export default function WorldcupApp({
         <HomeHeader
           authUser={authUser}
           onBack={activeView === "home" ? undefined : handleBackToHome}
-          title={titleByView[activeView]}
-          compact={activeView === "play" || activeView === "lobby" || (activeView === "result" && Boolean(matchReveal))}
+          title={titleByView[visibleView]}
+          compact={visibleView === "play" || visibleView === "lobby"}
           onHome={handleBackToHome}
           onCreate={handleCreateClick}
           onLogin={handleLogin}
@@ -1222,32 +1223,38 @@ export default function WorldcupApp({
             onStart={handleStartGame}
           />
         )}
-        {(activeView === "play" || (activeView === "result" && matchReveal)) && currentMatch && (
-          <PlayView
-            isVoting={isVoting || Boolean(matchReveal)}
-            revealedWinnerId={matchReveal?.winnerId ?? null}
-            activeRoundSize={activeRoundSize ?? (candidateCount ? getDefaultRoundSize(candidateCount) ?? candidateCount : null)}
-            isSoloMode={isSoloMode}
-            messages={chatMessages}
-            match={matchReveal?.match ?? currentMatch}
-            notice={matchReveal ? null : gameNotice}
-            onSendChat={isSoloMode ? () => undefined : handleSendChat}
-            onVote={handleVote}
-            players={players}
-            selectedItemId={matchReveal?.winnerId ?? selectedItemId}
-            currentMemberId={currentMember?.memberId ?? null}
-            tieBreakerMemberId={matchReveal ? null : tieBreakerMemberId}
-            tiePhase={tiePhase}
-            voteStamps={isSoloMode ? [] : voteStamps}
-          />
-        )}
-        {activeView === "result" && !matchReveal && (
-          <ResultView
-            actionLabel={isSoloMode ? "홈으로" : "로비로"}
-            match={currentMatch}
-            winnerId={winnerId}
-            onBackToLobby={isSoloMode ? handleBackToHome : () => setView("lobby")}
-          />
+        {(activeView === "play" || activeView === "result") && (
+          <div className="relative">
+            {visibleView === "play" && currentMatch && (
+              <PlayView
+                isVoting={isVoting}
+                reveal={matchReveal}
+                finalReveal={activeView === "result"}
+                activeRoundSize={activeRoundSize ?? (candidateCount ? getDefaultRoundSize(candidateCount) ?? candidateCount : null)}
+                isSoloMode={isSoloMode}
+                messages={chatMessages}
+                match={currentMatch}
+                notice={matchReveal ? null : gameNotice}
+                onSendChat={isSoloMode ? () => undefined : handleSendChat}
+                onVote={handleVote}
+                players={players}
+                selectedItemId={selectedItemId}
+                currentMemberId={currentMember?.memberId ?? null}
+                tieBreakerMemberId={matchReveal ? null : tieBreakerMemberId}
+                tiePhase={tiePhase}
+                voteStamps={isSoloMode ? [] : voteStamps}
+              />
+            )}
+            {activeView === "result" && (
+              <ResultView
+                entering={Boolean(matchReveal)}
+                actionLabel={isSoloMode ? "홈으로" : "로비로"}
+                match={currentMatch}
+                winnerId={winnerId}
+                onBackToLobby={isSoloMode ? handleBackToHome : () => setView("lobby")}
+              />
+            )}
+          </div>
         )}
         {activeView === "ranking" && (
           <RankingScreen
@@ -1258,7 +1265,7 @@ export default function WorldcupApp({
           />
         )}
 
-        {activeView !== "play" && activeView !== "lobby" && !(activeView === "result" && matchReveal) && (
+        {visibleView !== "play" && visibleView !== "lobby" && (
           <LegalFooter onOpenLegalDocument={setOpenLegalDocument} />
         )}
 

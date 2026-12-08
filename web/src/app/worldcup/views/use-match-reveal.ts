@@ -1,14 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getImageProps } from "next/image";
 import type { MatchResponse } from "@/lib/room-socket";
-import { getVoteImageOptions } from "./media-source";
 
-export function useMatchReveal(nextMatch: MatchResponse | null) {
-  const [reveal, setReveal] = useState<{
-    match: MatchResponse;
-    winnerId: number;
-  } | null>(null);
+export type MatchReveal = { match: MatchResponse; winnerId: number };
+
+// 서버가 확정한 이전 대진만 700ms 동안 다음 화면 위에 유지한다.
+export function useMatchReveal() {
+  const [reveal, setReveal] = useState<MatchReveal | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMatchId = useRef<number | null>(null);
 
@@ -30,24 +28,6 @@ export function useMatchReveal(nextMatch: MatchResponse | null) {
       timer.current = null;
     }, 700);
   }, []);
-
-  useEffect(() => {
-    if (!reveal || !nextMatch || nextMatch.id === reveal.match.id) return;
-    // 승리 연출 중 다음 두 사진을 준비한다. 이미지 로딩은 대진 전환을 막지 않는다.
-    for (const item of [nextMatch.item_a, nextMatch.item_b]) {
-      if (!item.image_url) continue;
-      const { props } = getImageProps({
-        alt: "",
-        ...getVoteImageOptions(item.image_url),
-      });
-      const image = new window.Image();
-      image.decoding = "async";
-      image.sizes = props.sizes ?? "";
-      image.srcset = props.srcSet ?? "";
-      image.src = props.src;
-      void image.decode().catch(() => undefined);
-    }
-  }, [nextMatch, reveal]);
 
   useEffect(
     () => () => {

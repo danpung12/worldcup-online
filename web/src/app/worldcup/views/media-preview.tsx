@@ -13,6 +13,7 @@ export function MediaPreview({
   isPlaying = false,
   eager = false,
   voteImage = false,
+  loadOriginal = false,
   onPlay,
   playControl = "overlay",
   src,
@@ -23,6 +24,7 @@ export function MediaPreview({
   isPlaying?: boolean;
   eager?: boolean;
   voteImage?: boolean;
+  loadOriginal?: boolean;
   onPlay?: () => void;
   playControl?: "overlay" | "corner";
   src: string;
@@ -32,6 +34,7 @@ export function MediaPreview({
   const thumbnail = videoId ? imageSrc : null;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [retryOriginalSrc, setRetryOriginalSrc] = useState<string | null>(null);
+  const [loadedOriginal, setLoadedOriginal] = useState<string | null>(null);
   const imageOptions = voteImage ? getVoteImageOptions(src) : {
     src: imageSrc, width: 820, height: 520, unoptimized: !videoId,
   };
@@ -79,6 +82,21 @@ export function MediaPreview({
               setFailedSrc(imageSrc);
             }
           }}
+        />
+      )}
+      {/* 결승에서 이미 표시한 투표 사진을 유지하고 원본 로딩이 끝나면 교체한다. */}
+      {loadOriginal && imageSrc && hasOriginalFallback && !retryOriginal && (
+        <Image
+          key={`original-${imageSrc}`}
+          alt=""
+          aria-hidden="true"
+          src={imageSrc}
+          fill
+          unoptimized
+          loading="eager"
+          className={fit === "contain" ? "object-contain" : "object-cover"}
+          style={{ opacity: loadedOriginal === imageSrc ? 1 : 0 }}
+          onLoad={() => setLoadedOriginal(imageSrc)}
         />
       )}
       {thumbnail && onPlay && (

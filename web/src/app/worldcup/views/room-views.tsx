@@ -20,6 +20,7 @@ import {
 import type { WorldcupGame } from "@/lib/worldcup";
 import { type Player, useWorldcupStore } from "@/store/worldcup-store";
 import { MediaPreview } from "./media-preview";
+import type { MatchReveal } from "./use-match-reveal";
 import type { ChatMessage } from "./chat-messages";
 import { getAvatarForName } from "./profile-view";
 import ui from "./pickon-ui.module.css";
@@ -241,7 +242,8 @@ export function PlayView({
   onSendChat,
   onVote,
   players,
-  revealedWinnerId = null,
+  reveal,
+  finalReveal,
   selectedItemId,
   tieBreakerMemberId,
   tiePhase,
@@ -257,26 +259,21 @@ export function PlayView({
   onSendChat: (message: string) => void;
   onVote: (selectItemId: number) => void;
   players: Player[];
-  revealedWinnerId?: number | null;
+  reveal: MatchReveal | null;
+  finalReveal: boolean;
   selectedItemId: number | null;
   tieBreakerMemberId: number | null;
   tiePhase: TiePhase;
   voteStamps: VoteStamp[];
 }) {
-  const roundLabel = getMatchRoundLabel(match, activeRoundSize);
+  const roundLabel = getMatchRoundLabel(reveal?.match ?? match, activeRoundSize);
   const isTieActive = tieBreakerMemberId !== null;
   const isTieSpinning = tiePhase === "spinning";
   const isTieBreaker = tieBreakerMemberId === currentMemberId;
   const isTieVoteLocked = isTieActive && (isTieSpinning || !isTieBreaker);
-  const voteDisabled = isVoting || isTieVoteLocked || revealedWinnerId !== null;
+  const voteDisabled = isVoting || isTieVoteLocked || reveal !== null;
   const isWaitingForOthers =
-    !isSoloMode && selectedItemId !== null && !isVoting && revealedWinnerId === null;
-  const revealedWinner =
-    revealedWinnerId === match.item_a_id
-      ? match.item_a
-      : revealedWinnerId === match.item_b_id
-        ? match.item_b
-        : null;
+    !isSoloMode && selectedItemId !== null && !isVoting && !reveal;
   const [waitingDotCount, setWaitingDotCount] = useState(1);
 
   useEffect(() => {
@@ -306,7 +303,7 @@ export function PlayView({
               선택 완료 · 친구들을 기다리는 중{".".repeat(waitingDotCount)}
             </span>
           )}
-          {!isWaitingForOthers && !isTieActive && !revealedWinner && (
+          {!isWaitingForOthers && !isTieActive && !reveal && (
             <span className={ui.playHint}>
               {isVoting
                 ? "선택을 전달하고 있어요"
@@ -326,6 +323,7 @@ export function PlayView({
       <div className={ui.matchArena}>
         <VoteCard
           key={match.item_a.id}
+          inert={Boolean(reveal)}
           disabled={voteDisabled || selectedItemId === match.item_a_id}
           item={match.item_a}
           onSelect={() => onVote(match.item_a_id)}
@@ -336,6 +334,7 @@ export function PlayView({
         />
         <VoteCard
           key={match.item_b.id}
+          inert={Boolean(reveal)}
           disabled={voteDisabled || selectedItemId === match.item_b_id}
           item={match.item_b}
           onSelect={() => onVote(match.item_b_id)}
@@ -344,38 +343,13 @@ export function PlayView({
             (stamp) => stamp.selectItemId === match.item_b_id,
           )}
         />
-        {!revealedWinner && !isTieActive && (
+        {!isTieActive && (
           <span className={ui.versus} aria-hidden="true">
             VS
           </span>
         )}
-        {revealedWinner && (
-          <div
-            key={`${match.id}:${revealedWinner.id}`}
-            className={`${ui.winnerReveal} ${revealedWinner.id === match.item_b_id ? ui.winnerFromRight : ""}`}
-            role="status"
-            aria-live="polite"
-            aria-label={`${revealedWinner.name} 승리`}
-          >
-            <div className={ui.revealMedia}>
-              <MediaPreview
-                alt={`${revealedWinner.name} 승리 후보`}
-                className={ui.votePreview}
-                fit="cover"
-                eager
-                src={revealedWinner.image_url}
-                voteImage
-              />
-            </div>
-            <div className={ui.revealCaption}>
-              <span>
-                <Trophy size={16} aria-hidden="true" /> 승리
-              </span>
-              <strong>{revealedWinner.name}</strong>
-            </div>
-          </div>
-        )}
-        {isTieActive && !revealedWinner && (
+        {reveal && <WinnerReveal key={reveal.match.id} reveal={reveal} final={finalReveal} />}
+        {isTieActive && !reveal && (
           <TieBreakerOverlay
             currentMemberId={currentMemberId}
             phase={tiePhase}
@@ -399,14 +373,39 @@ export function PlayView({
   );
 }
 
+// 다음 카드는 아래에서 바로 로드한다. 이전 두 후보를 한 겹으로 걷어내야 패자가 다시 비치지 않는다.
+function WinnerReveal({ reveal, final }: { reveal: MatchReveal; final: boolean }) {
+  const fromRight = reveal.winnerId === reveal.match.item_b_id;
+  const winner = fromRight ? reveal.match.item_b : reveal.match.item_a;
+  const loser = fromRight ? reveal.match.item_a : reveal.match.item_b;
+  return (
+    <div className={`${ui.revealLayer} ${fromRight ? ui.winnerFromRight : ""} ${final ? ui.finalReveal : ""}`}
+      role="status" aria-label={`${winner.name} 승리`}>
+      <div className={ui.outgoingCard} aria-hidden="true">
+        <MediaPreview src={loser.image_url} alt="" className={ui.votePreview} eager voteImage />
+        <div className={ui.voteCaption}><strong className={ui.voteName}>{loser.name}</strong></div>
+      </div>
+      <div className={ui.winnerReveal}>
+        <MediaPreview src={winner.image_url} alt="" className={ui.votePreview} eager voteImage />
+        <div className={ui.revealCaption}>
+          <span><Trophy size={16} aria-hidden="true" /> 승리</span>
+          <strong>{winner.name}</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function VoteCard({
   disabled,
+  inert,
   item,
   onSelect,
   selected,
   stamps,
 }: {
   disabled: boolean;
+  inert: boolean;
   item: WorldcupItemResponse;
   onSelect: () => void;
   selected: boolean;
@@ -422,7 +421,7 @@ function VoteCard({
   }
 
   return (
-    <div className={`${ui.voteCard} ${selected ? ui.voteSelected : ""}`}>
+    <div inert={inert} className={`${ui.voteCard} ${selected ? ui.voteSelected : ""}`}>
       <MediaPreview
         alt={`${item.name} 후보 이미지`}
         className={`${ui.votePreview} ${isPlaying ? ui.votePlaying : ""}`}
@@ -890,11 +889,13 @@ function VoteStampLayer({ stamps }: { stamps: VoteStamp[] }) {
 
 export function ResultView({
   actionLabel = "로비로",
+  entering = false,
   match,
   onBackToLobby,
   winnerId,
 }: {
   actionLabel?: string;
+  entering?: boolean;
   match: MatchResponse | null;
   onBackToLobby: () => void;
   winnerId: number | null;
@@ -907,9 +908,9 @@ export function ResultView({
         : null;
 
   return (
-    <section className={ui.result}>
+    <section className={`${ui.result} ${entering ? ui.resultEntering : ""}`} inert={entering}>
       <header className={ui.resultHeading}>
-        <p className={`${ui.resultBadge} ${winner ? ui.championBadge : ""}`}>
+        <p className={`${ui.resultBadge} ${winner && !entering ? ui.championBadge : ""}`}>
           <span className={ui.trophyMark} aria-hidden="true">
             <Trophy size={18} />
             {winner && [0, 60, 120, 180, 240, 300].map((angle) => (
@@ -926,7 +927,9 @@ export function ResultView({
             alt={`${winner.name} 우승 이미지`}
             className={ui.resultImage}
             eager
+            loadOriginal
             src={winner.image_url}
+            voteImage
           />
         ) : (
           <p className={ui.empty} role="status">

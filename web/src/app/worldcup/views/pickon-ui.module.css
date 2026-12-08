@@ -403,7 +403,6 @@
   color: #365464;
 }
 .matchArena {
-  --arena-gap: 0px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0;
@@ -445,7 +444,6 @@
   border-radius: inherit;
   color: #fff;
   text-align: center;
-  transition: box-shadow 160ms;
   -webkit-tap-highlight-color: transparent;
 }
 .voteTarget:disabled {
@@ -520,28 +518,35 @@
   font-size: 13px;
   font-weight: 650;
 }
-.winnerReveal {
+.revealLayer {
+  --winner-offset: -25%;
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 100%;
+  inset: 0;
   z-index: 45;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  border: 2px solid #8ab9d1;
-  border-radius: 16px;
   background: #18212a;
   pointer-events: none;
-  animation: winner-expand 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: reveal-out 120ms ease-in-out 580ms both;
 }
 .winnerFromRight {
-  inset-inline: auto 0;
+  --winner-offset: 25%;
 }
-.revealMedia {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+.outgoingCard {
+  position: absolute;
+  inset: 0 0 0 50%;
+  overflow: hidden;
+}
+.winnerFromRight .outgoingCard {
+  inset: 0 50% 0 0;
+}
+.winnerReveal {
+  position: absolute;
+  inset: 0;
   background: #18212a;
+  animation: winner-expand 550ms cubic-bezier(.3, .05, .25, 1) both;
+}
+.finalReveal {
+  animation: none;
 }
 .revealCaption span {
   display: flex;
@@ -565,21 +570,28 @@
 }
 @keyframes winner-expand {
   from {
-    width: calc((100% - var(--arena-gap)) / 2);
+    clip-path: inset(0 25%);
+    transform: translateX(var(--winner-offset));
   }
   to {
-    width: 100%;
+    clip-path: inset(0);
+    transform: translateX(0);
   }
 }
-@media (max-width: 767px) {
-  .winnerReveal {
-    border-radius: 12px;
-  }
+@keyframes reveal-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .winnerReveal {
+  .winnerReveal, .revealLayer {
     animation: none;
   }
+}
+.voteCard .votePreview {
+  transition: filter 100ms ease-out;
+}
+.voteSelected .votePreview {
+  filter: brightness(1.06);
 }
 .voteSelected {
   border-color: #92c8e3;
@@ -677,6 +689,18 @@
   padding: 32px 24px 48px;
   text-align: center;
 }
+.resultEntering {
+  position: absolute;
+  inset: 0;
+  z-index: 46;
+  background: var(--home-bg);
+  pointer-events: none;
+  animation: reveal-out 120ms ease-in-out 580ms reverse both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .resultEntering { visibility: hidden; animation: none; }
+  .voteCard .votePreview { transition: none; }
+}
 .resultHeading {
   max-width: 620px;
   margin: 0 auto;
@@ -709,7 +733,7 @@
   .championBadge .trophyMark svg {
     animation: champion-pop 500ms ease-out;
   }
-  .goldSpark {
+  .championBadge .goldSpark {
     position: absolute;
     display: block;
     left: calc(50% - 1.5px);
