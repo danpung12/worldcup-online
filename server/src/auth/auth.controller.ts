@@ -5,6 +5,7 @@ import {
   UseGuards,
   Req,
   Res,
+  Header,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
@@ -59,5 +60,13 @@ export class AuthController {
   @UseGuards(AuthGuard('jwt'))
   me(@GetUser('id') userId: number) {
     return this.authService.getMe(userId);
+  }
+
+  // 로그인 쿠키로 확인한 회원에게 방 생성용 티켓을 발급한다.
+  @Post('socket-ticket')
+  @UseGuards(AuthGuard('jwt'))
+  @Header('Cache-Control', 'no-store')
+  socketTicket(@GetUser('id') userId: number) {
+    return this.authService.socketTicket(userId);
   }
 }

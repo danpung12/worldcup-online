@@ -75,4 +75,18 @@ export class AuthService {
       },
     });
   }
+
+  // 방 생성에만 쓸 수 있도록 로그인 토큰과 다른 키로 30초짜리 티켓을 서명한다.
+  async socketTicket(userId: number) {
+    const secret = process.env.SOCKET_TICKET_SECRET;
+    if (!secret) {
+      throw new Error('SOCKET_TICKET_SECRET이 설정되지 않았습니다.');
+    }
+
+    const ticket = await this.jwtService.signAsync(
+      { sub: userId },
+      { secret, expiresIn: '30s' },
+    );
+    return { ticket };
+  }
 }

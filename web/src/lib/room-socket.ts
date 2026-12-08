@@ -1,5 +1,6 @@
 import { io, type Socket } from "socket.io-client";
-import { socketBaseUrl } from "@/lib/worldcup";
+import { apiBaseUrl, fetchWithAuthRefresh, socketBaseUrl } from "@/lib/api-client";
+import { useAuthStore } from "@/store/auth-store";
 
 type RoomMemberResponse = {
   avatar?: string | null;
@@ -106,18 +107,36 @@ export function getRoomSocket() {
   return socket;
 }
 
+// 로그인 회원은 방 생성 직전에 프록시에서 티켓을 받아 소켓 메시지에 담는다.
 export async function createRoom(payload: {
   avatar: string;
   gameId: number;
   nickname: string;
 }) {
+  let ticket: string | undefined;
+  if (useAuthStore.getState().isLoggedIn) {
+    const response = await fetchWithAuthRefresh(`${apiBaseUrl}/auth/socket-ticket`, {
+      method: "POST",
+    });
+    if (!response.ok) throw new Error("방 생성 티켓을 발급받지 못했습니다.");
+
+    const body: { ticket?: unknown } | null = await response.json();
+    if (typeof body?.ticket !== "string" || !body.ticket) {
+      throw new Error("방 생성 티켓 응답이 올바르지 않습니다.");
+    }
+    ticket = body.ticket;
+  }
+
   const activeSocket = getRoomSocket();
 
   if (!activeSocket.connected) {
     activeSocket.connect();
   }
 
-  return activeSocket.timeout(5000).emitWithAck("createRoom", payload) as Promise<CreateRoomAck>;
+  return activeSocket.timeout(5000).emitWithAck(
+    "createRoom",
+    ticket ? { ...payload, ticket } : payload,
+  ) as Promise<CreateRoomAck>;
 }
 
 export async function joinRoom(payload: {
