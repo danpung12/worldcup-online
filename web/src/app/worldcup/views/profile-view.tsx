@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Check, Shuffle } from "lucide-react";
-import type { WorldcupGame } from "@/lib/worldcup";
 import type { Player } from "@/store/worldcup-store";
 import { PageIntro } from "./pickon-ui";
 import ui from "./pickon-ui.module.css";
@@ -145,11 +144,11 @@ function getRandomProfilePreset() {
 }
 
 export function ProfileView({
-  game,
+  gameTitle,
   mode = "multi",
   onComplete,
 }: {
-  game: WorldcupGame;
+  gameTitle?: string;
   mode?: "solo" | "multi";
   onComplete: (profile: Pick<Player, "name" | "avatar">) => Promise<void>;
 }) {
@@ -161,6 +160,7 @@ export function ProfileView({
   const avatar = avatarOptions[avatarIndex];
 
   async function handleSubmit() {
+    if (isSubmitting || !nickname.trim()) return;
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -180,30 +180,21 @@ export function ProfileView({
       <PageIntro
         label={mode === "solo" ? "혼자 시작하기" : "함께 시작하기"}
         title="닉네임 설정"
-        description={game.title}
+        description={gameTitle}
       />
       <div className={ui.content}>
         <div className={`${ui.surface} ${ui.profileCard}`}>
           <div className={ui.avatarArea}>
+            <Image
+              alt={`${avatar.name} 아바타`}
+              className="size-12 rounded-full border border-black/10 md:size-32"
+              height={128}
+              src={avatar.image}
+              unoptimized
+              width={128}
+            />
             <button
-              className="grid size-24 place-items-center overflow-hidden rounded-full border border-black/10 bg-white md:size-32"
-              type="button"
-              aria-label={`${avatar.name} 아바타 변경`}
-              onClick={() =>
-                setAvatarIndex((index) => (index + 1) % avatarOptions.length)
-              }
-            >
-              <Image
-                alt={`${avatar.name} 아바타`}
-                className="size-24 md:size-32"
-                height={128}
-                src={avatar.image}
-                unoptimized
-                width={128}
-              />
-            </button>
-            <button
-              className="mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#f1f6f9] px-4 text-[14px] tracking-[-0.224px] text-[#27729b] active:scale-95 md:mt-4 md:h-10 md:px-5 md:text-[15px]"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#f1f6f9] px-4 text-sm text-[#27729b] md:mt-4"
               type="button"
               onClick={() =>
                 setAvatarIndex((index) => (index + 1) % avatarOptions.length)
@@ -214,7 +205,10 @@ export function ProfileView({
             </button>
           </div>
 
-          <div>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}>
             <p className={ui.profileHint}>
               친구들이 알아볼 수 있는 이름을 정해주세요.
             </p>
@@ -225,6 +219,7 @@ export function ProfileView({
               <input
                 className="mt-2 h-12 w-full rounded-xl border border-[#dce5eb] bg-white px-4 text-[17px] tracking-[-0.374px] outline-none transition focus:border-[#27729b] focus:ring-4 focus:ring-[#27729b]/10 md:h-14"
                 maxLength={12}
+                enterKeyHint="go"
                 value={nickname}
                 onChange={(event) => setNickname(event.target.value)}
               />
@@ -232,19 +227,18 @@ export function ProfileView({
 
             <button
               className={`${ui.primary} mt-5 w-full`}
-              type="button"
+              type="submit"
               disabled={nickname.trim().length === 0 || isSubmitting}
-              onClick={handleSubmit}
             >
               <Check className="size-4" />
               {isSubmitting ? "입장 중" : "참여하기"}
             </button>
             {errorMessage && (
-              <p className="mt-3 text-center text-[13px] leading-[1.4] tracking-[-0.12px] text-[#b42318]">
+              <p role="alert" className="mt-3 text-center text-[13px] leading-[1.4] tracking-[-0.12px] text-[#b42318]">
                 {errorMessage}
               </p>
             )}
-          </div>
+          </form>
         </div>
       </div>
     </section>

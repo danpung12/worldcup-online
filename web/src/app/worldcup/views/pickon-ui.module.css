@@ -797,6 +797,13 @@
   align-items: center;
   flex-wrap: wrap;
 }
+.missingFieldLink {
+  min-height: 44px;
+  color: #245a7a;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .editorActions > p {
   flex: 1;
   min-width: 180px;
@@ -1086,16 +1093,18 @@
     padding-inline: 12px;
   }
   .profileCard {
-    padding: 24px;
-    gap: 26px;
+    padding: 18px;
+    gap: 14px;
     grid-template-columns: minmax(0, 1fr);
   }
   .avatarArea {
-    padding: 20px;
+    flex-direction: row;
+    gap: 10px;
+    padding: 0;
+    background: transparent;
   }
   .profileHint {
-    margin-bottom: 18px;
-    text-align: center;
+    margin-bottom: 8px;
     font-size: 13px;
   }
   .rankRow {

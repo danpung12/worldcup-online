@@ -1130,7 +1130,7 @@ export default function WorldcupApp({
         )}
         {activeView === "profile" && (
           <ProfileView
-            game={selectedGame}
+            gameTitle={initialRoomCode ? undefined : selectedGame.title}
             mode={roomMode}
             onComplete={handleProfileComplete}
           />
