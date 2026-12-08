@@ -37,7 +37,7 @@ type VoteStamp = {
 type TiePhase = "idle" | "spinning" | "decided" | "revealed";
 const validRoundSizes = [8, 16, 32, 64, 128];
 
-function getRoundSizeOptions(candidateCount: number) {
+export function getRoundSizeOptions(candidateCount: number) {
   return validRoundSizes.filter((size) => size <= candidateCount);
 }
 

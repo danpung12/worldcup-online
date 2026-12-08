@@ -10,7 +10,6 @@ import {
 import {
   Loader2,
   Play,
-  Trophy,
   X,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,7 +44,7 @@ import { HomeHeader } from "./worldcup/views/home-header";
 import homeStyles from "./worldcup/views/home.module.css";
 import { getAvatarForName, ProfileView } from "./worldcup/views/profile-view";
 import { RankingScreen } from "./worldcup/views/ranking-view";
-import { getDefaultRoundSize, LobbyView, PlayView, ResultView } from "./worldcup/views/room-views";
+import { getDefaultRoundSize, getRoundSizeOptions, LobbyView, PlayView, ResultView } from "./worldcup/views/room-views";
 import { getConfirmedMatchWinner, getGameTransitionKey } from "./worldcup/views/match-winner";
 import { useMatchReveal } from "./worldcup/views/use-match-reveal";
 import { useRoomChat } from "./worldcup/views/use-room-chat";
@@ -1064,11 +1063,14 @@ export default function WorldcupApp({
     router.push("/create");
   }
 
-  // 대기실의 두 초대 버튼은 같은 방 링크를 복사하고, 다른 화면에서는 홈 링크를 공유한다.
+  // 대기실은 방 초대 주소를, 랭킹은 현재 월드컵의 랭킹 주소를 공유한다.
   async function handleShareLink() {
     try {
       if (activeView === "lobby" && !inviteCode) {
         setShareToastMessage("초대할 방을 찾을 수 없습니다");
+      } else if (activeView === "ranking") {
+        await copyTextToClipboard(new URL(window.location.pathname, window.location.origin).href);
+        setShareToastMessage("랭킹 링크를 복사했어요");
       } else {
         const path = inviteCode ? `/room/${encodeURIComponent(inviteCode)}` : "/";
         await copyTextToClipboard(new URL(path, window.location.origin).href);
@@ -1148,7 +1150,7 @@ export default function WorldcupApp({
           onLogin={handleLogin}
           onLogout={handleLogout}
           onShare={handleShareLink}
-          shareLabel={activeView === "lobby" ? "방 초대 링크 복사" : "홈 링크 공유"}
+          shareLabel={activeView === "lobby" ? "방 초대 링크 복사" : activeView === "ranking" ? "랭킹 링크 복사" : "홈 링크 공유"}
         />
 
         {activeView === "home" && (
@@ -1300,94 +1302,85 @@ function SoloStartModal({
   onCancel: () => void;
   onStart: (roundSize?: number) => void;
 }) {
-  const roundOptions = [8, 16, 32, 64, 128].filter((roundSize) => roundSize <= game.participants);
-  const defaultRoundSize = getDefaultRoundSize(game.participants);
-  const [selectedRoundSize, setSelectedRoundSize] = useState<number | undefined>(defaultRoundSize);
+  const roundOptions = getRoundSizeOptions(game.participants);
+  // 혼자 하기는 32강으로 시작하고, 후보가 적으면 가능한 최대 라운드를 제안한다.
+  const [selectedRoundSize, setSelectedRoundSize] = useState(() =>
+    getDefaultRoundSize(Math.min(game.participants, 32)),
+  );
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const startLabel = selectedRoundSize ? `${selectedRoundSize}강 시작` : "전체 후보로 시작";
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/38 px-4 backdrop-blur-sm">
-      <section className="w-full max-w-[390px] rounded-[18px] border border-[#e2e9ed] bg-white px-5 py-5 md:max-w-[560px] md:px-7 md:py-7">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
-              혼자 시작하기
-            </p>
-            <h2 className="mt-1 line-clamp-2 text-[28px] font-semibold leading-[1.12] tracking-[-0.374px] text-[#25343e] md:text-[34px]">
-              {game.title}
-            </h2>
-          </div>
-          <button
-            className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
-            type="button"
-            aria-label="혼자 시작 닫기"
-            disabled={isStarting}
-            onClick={onCancel}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="mt-5 rounded-[18px] bg-[#f1f6f9] px-4 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[15px] font-semibold leading-[1.3] tracking-[-0.224px] text-[#25343e]">
-                시작 라운드
-              </p>
-              <p className="mt-1 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#63727c]">
-                후보 {game.participants.toLocaleString()}개
-              </p>
-            </div>
-            <Trophy className="size-5 shrink-0 text-[#27729b]" />
-          </div>
-
-          {roundOptions.length > 0 ? (
-            <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3">
-              {roundOptions.map((roundSize) => (
-                <button
-                  key={roundSize}
-                  className={`h-11 rounded-xl border text-[15px] tracking-[-0.224px] active:scale-95 ${
-                    selectedRoundSize === roundSize
-                      ? "border-[#27729b] bg-[#dceef7] text-[#245a7a]"
-                      : "border-[#dce5eb] bg-white text-[#25343e]"
-                  }`}
-                  type="button"
-                  disabled={isStarting}
-                  onClick={() => setSelectedRoundSize(roundSize)}
-                >
-                  {roundSize}강
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-4 rounded-2xl bg-white px-4 py-4 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
-              후보가 8개 미만이라 전체 후보로 시작합니다.
-            </div>
-          )}
-        </div>
-
-        {errorMessage && (
-          <p className="mt-3 rounded-2xl bg-[#fff8ef] px-4 py-3 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#8a4b00]">
-            {errorMessage}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="solo-start-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isStarting) onCancel();
+      }}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[390px] overflow-y-auto rounded-[18px] border border-[#e2e9ed] bg-white p-5 backdrop:bg-black/38 backdrop:backdrop-blur-sm md:max-w-[560px] md:p-7"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
+            혼자 시작하기
           </p>
-        )}
-
+          <h2 id="solo-start-title" className="mt-1 line-clamp-2 text-[28px] font-semibold leading-[1.12] tracking-[-0.374px] text-[#25343e] md:text-[34px]">
+            {game.title}
+          </h2>
+        </div>
         <button
-          className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:h-14"
+          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
           type="button"
+          aria-label="혼자 시작 닫기"
           disabled={isStarting}
-          onClick={() => onStart(selectedRoundSize)}
+          onClick={onCancel}
         >
-          {isStarting ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Play className="size-4 fill-current" />
-          )}
-          {isStarting ? "시작 중" : startLabel}
+          <X className="size-4" />
         </button>
-      </section>
-    </div>
+      </div>
+
+      {roundOptions.length > 0 && (
+        <label className="mt-5 flex items-center justify-between gap-3 text-[15px] font-semibold text-[#25343e]">
+          시작 라운드
+          <select
+            className="h-11 rounded-xl border border-[#dce5eb] bg-white px-3 text-base"
+            value={selectedRoundSize}
+            disabled={isStarting}
+            onChange={(event) => setSelectedRoundSize(Number(event.target.value))}
+          >
+            {roundOptions.map((size) => (
+              <option key={size} value={size}>{size}강</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {errorMessage && (
+        <p className="mt-3 rounded-2xl bg-[#fff8ef] px-4 py-3 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#8a4b00]">
+          {errorMessage}
+        </p>
+      )}
+
+      <button
+        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:h-14"
+        type="button"
+        disabled={isStarting}
+        onClick={() => onStart(selectedRoundSize)}
+      >
+        {isStarting ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Play className="size-4 fill-current" />
+        )}
+        {isStarting ? "시작 중" : selectedRoundSize ? "시작하기" : "전체 후보로 시작"}
+      </button>
+    </dialog>
   );
 }
 
