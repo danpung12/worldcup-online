@@ -140,6 +140,9 @@
 .hero h1 > span {
   color: var(--home-accent);
 }
+.hero h1 > .heroLead {
+  color: inherit;
+}
 .heroShapes {
   position: absolute;
   inset: 0;
@@ -186,9 +189,8 @@
 }
 .catalogHeading {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
+  align-items: baseline;
+  gap: 10px;
 }
 .catalogHeading h2 {
   margin-top: 5px;
@@ -292,17 +294,12 @@
   margin-top: 1px;
 }
 .resultCount {
-  margin-block: 18px 12px;
   color: var(--home-muted);
   font-size: 12px;
 }
-.resultCount strong {
-  margin-left: 5px;
-  font-weight: 650;
-  color: var(--home-accent);
-}
 .grid {
   display: grid;
+  margin-top: 16px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 26px 24px;
 }
@@ -634,10 +631,13 @@
     width: 30px;
   }
   .heroContent {
-    padding-block: 29px 30px;
+    padding-block: 14px;
+  }
+  .heroLead {
+    display: none;
   }
   .hero h1 {
-    font-size: 32px;
+    font-size: 23px;
     letter-spacing: -1.4px;
   }
   .heroShapes {
@@ -663,19 +663,18 @@
     border-radius: 20px;
   }
   .catalog {
-    padding-top: 28px;
+    padding-top: 14px;
   }
   .catalogHeading h2 {
     font-size: 20px;
   }
   .toolbar {
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 17px;
+    gap: 6px;
+    margin-top: 8px;
   }
   .searchBox {
-    flex-basis: 100%;
-    height: 46px;
+    min-width: 0;
+    height: 44px;
   }
   .searchBox input {
     font-size: 16px;
@@ -693,21 +692,23 @@
     font-size: 12px;
   }
   .resultCount {
-    margin-top: 16px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
   .cardBody {
-    padding: 18px;
+    padding: 12px 14px;
+  }
+  .cardMedia {
+    aspect-ratio: 2 / 1;
   }
   .cardBody h3 {
     font-size: 18px;
   }
   .cardDescription {
-    min-height: auto;
+    display: none;
   }
   .home {
     padding-bottom: 48px;

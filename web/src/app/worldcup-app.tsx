@@ -31,8 +31,10 @@ import {
 import {
   apiBaseUrl,
   fetchWorldcupGames,
+  mapBackendGame,
   mockGames,
   queryKeys,
+  type BackendWorldcupGame,
 } from "@/lib/worldcup";
 import { logoutAuth, type AuthUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
@@ -42,7 +44,7 @@ import { HomeView } from "./worldcup/views/home-view";
 import { HomeHeader } from "./worldcup/views/home-header";
 import homeStyles from "./worldcup/views/home.module.css";
 import { getAvatarForName, ProfileView } from "./worldcup/views/profile-view";
-import { RankingView } from "./worldcup/views/ranking-view";
+import { RankingScreen } from "./worldcup/views/ranking-view";
 import { getDefaultRoundSize, LobbyView, PlayView, ResultView } from "./worldcup/views/room-views";
 import { getConfirmedMatchWinner, getGameTransitionKey } from "./worldcup/views/match-winner";
 import { useMatchReveal } from "./worldcup/views/use-match-reveal";
@@ -328,6 +330,7 @@ export default function WorldcupApp({
     isError: hasGamesError,
     isPlaceholderData: isGamesPlaceholder,
     isFetching: isGamesFetching,
+    refetch: retryGames,
   } = useQuery({
     queryKey: queryKeys.games,
     queryFn: fetchWorldcupGames,
@@ -357,6 +360,8 @@ export default function WorldcupApp({
   const [gameNotice, setGameNotice] = useState<string | null>(null);
   const [activeRoundSize, setActiveRoundSize] = useState<number | null>(null);
   const [isStarting, setIsStarting] = useState(false);
+  const [joiningId, setJoiningId] = useState<number | null>(null);
+  const joiningRoom = useRef(false);
   const [isVoting, setIsVoting] = useState(false);
   const [isRestoringRoom, setIsRestoringRoom] = useState(
     Boolean(initialRoomCode && !skipRoomRestore),
@@ -389,8 +394,11 @@ export default function WorldcupApp({
   const activeView = initialView ?? view;
   const inviteCode = activeView === "lobby" ? roomCode ?? initialRoomCode : null;
   const activeSelectedGameId = initialGameId ?? selectedGameId;
-  const selectedGame =
-    games.find((game) => game.id === activeSelectedGameId) ?? games[0] ?? mockGames[0];
+  const cachedDetail = queryClient.getQueryData<BackendWorldcupGame>(queryKeys.gameDetail(activeSelectedGameId));
+  const catalogGame = games.find((game) => game.id === activeSelectedGameId);
+  const selectedGame = cachedDetail && (!catalogGame || isGamesPlaceholder || hasGamesError)
+    ? mapBackendGame(cachedDetail)
+    : catalogGame ?? games[0] ?? mockGames[0];
   const soloSetupGame = games.find((game) => game.id === soloSetupGameId) ?? null;
   const currentPlayer = currentMember
     ? players.find((player) => player.id === currentMember.memberId)
@@ -870,7 +878,7 @@ export default function WorldcupApp({
 
   async function enterRoomWithProfile(
     profile: Pick<Player, "name" | "avatar">,
-    gameId = selectedGame.id,
+    gameId = selectedGameId,
   ) {
     setRoomMode("multi");
     resetChatMessages();
@@ -924,6 +932,7 @@ export default function WorldcupApp({
     setStoredRoomMode(nextRoomCode, "multi");
     router.replace(`/room/${nextRoomCode}?fresh=1`);
     resetChatMessages();
+    selectGame(gameId, "lobby");
     enterLobby(
       nextRoomCode,
       mapRoomMembers(
@@ -1001,20 +1010,27 @@ export default function WorldcupApp({
   }
 
   async function handleGameJoin(gameId: number) {
+    if (joiningRoom.current) return;
     setRoomMode("multi");
-    selectGame(gameId, authUser ? "home" : "profile");
-
     if (!authUser) {
+      selectGame(gameId, "profile");
       if (initialView) {
         router.replace("/");
       }
       return;
     }
 
+    // 방 생성 응답을 받기 전의 연속 탭도 같은 요청으로 처리한다.
+    joiningRoom.current = true;
+    setJoiningId(gameId);
     try {
       await enterRoomWithProfile(getAuthProfile(authUser), gameId);
     } catch {
       selectGame(gameId, "profile");
+      if (initialView) router.replace("/");
+    } finally {
+      joiningRoom.current = false;
+      setJoiningId(null);
     }
   }
 
@@ -1114,6 +1130,8 @@ export default function WorldcupApp({
             games={games}
             hasBackendError={hasGamesError}
             isLoading={isGamesPlaceholder && isGamesFetching}
+            joiningId={joiningId}
+            onRetry={() => void retryGames()}
             onJoin={handleGameJoin}
             onRanking={(id) => {
               router.push(`/ranking/${id}`);
@@ -1176,10 +1194,11 @@ export default function WorldcupApp({
           />
         )}
         {activeView === "ranking" && (
-          <RankingView
+          <RankingScreen
             authUser={authUser}
-            game={selectedGame}
-            onJoin={() => handleGameJoin(selectedGame.id)}
+            gameId={initialGameId ?? 0}
+            joining={joiningId !== null}
+            onJoin={handleGameJoin}
           />
         )}
 

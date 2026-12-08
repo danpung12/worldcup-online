@@ -13,6 +13,7 @@ export type Player = {
 };
 
 type WorldcupUiState = {
+  catalogReturn: { query: string; sort: "popular" | "latest"; gameId: number; offset: number } | null;
   view: AppView;
   selectedGameId: number;
   roomCode: string | null;
@@ -26,6 +27,7 @@ type WorldcupUiState = {
 };
 
 export const useWorldcupStore = create<WorldcupUiState>((set, get) => ({
+  catalogReturn: null,
   view: "home",
   selectedGameId: mockGames[0].id,
   roomCode: null,

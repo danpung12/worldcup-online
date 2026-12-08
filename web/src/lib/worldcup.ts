@@ -193,6 +193,8 @@ export async function fetchMyWorldcupGames() {
   }));
 }
 
+export class WorldcupNotFoundError extends Error {}
+
 export async function fetchWorldcupGameDetail(gameId: number) {
   const response = await fetchWithAuthRefresh(`${apiBaseUrl}/worldcup/${gameId}`, {
     credentials: "include",
@@ -201,6 +203,9 @@ export async function fetchWorldcupGameDetail(gameId: number) {
     },
   });
 
+  if (response.status === 404) {
+    throw new WorldcupNotFoundError("월드컵을 찾을 수 없습니다.");
+  }
   if (!response.ok) {
     throw new Error("월드컵 상세 정보를 불러오지 못했습니다.");
   }
@@ -387,7 +392,7 @@ export async function deleteWorldcupComment(commentId: number) {
   }
 }
 
-function mapBackendGame(game: BackendWorldcupGame): WorldcupGame {
+export function mapBackendGame(game: BackendWorldcupGame): WorldcupGame {
   const rankedItems = rankWorldcupItems(game.items);
   const imageUrl =
     rankedItems[0]?.image_url ??

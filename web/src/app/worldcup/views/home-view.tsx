@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useWorldcupStore } from "@/store/worldcup-store";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -24,6 +25,8 @@ export function HomeView({
   games,
   hasBackendError,
   isLoading = false,
+  joiningId,
+  onRetry,
   onJoin,
   onRanking,
   onStart,
@@ -31,12 +34,31 @@ export function HomeView({
   games: WorldcupGame[];
   hasBackendError: boolean;
   isLoading?: boolean;
+  joiningId: number | null;
+  onRetry: () => void;
   onJoin: (id: number) => void;
   onRanking: (id: number) => void;
   onStart: (id: number) => void;
 }) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortMode, setSortMode] = useState<HomeSortMode>("popular");
+  const [returnTo] = useState(() => useWorldcupStore.getState().catalogReturn);
+  const [searchQuery, setSearchQuery] = useState(returnTo?.query ?? "");
+  const [sortMode, setSortMode] = useState<HomeSortMode>(returnTo?.sort ?? "popular");
+  useEffect(() => {
+    if (!returnTo || isLoading || useWorldcupStore.getState().catalogReturn !== returnTo) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(`game-card-${returnTo.gameId}`);
+      if (card) window.scrollBy({ top: card.getBoundingClientRect().top - returnTo.offset, behavior: "instant" });
+      useWorldcupStore.setState({ catalogReturn: null });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [returnTo, isLoading]);
+
+  // 랭킹에서 돌아올 때 같은 카드와 탐색 조건을 복원한다.
+  function openRanking(gameId: number) {
+    const offset = document.getElementById(`game-card-${gameId}`)?.getBoundingClientRect().top ?? 0;
+    useWorldcupStore.setState({ catalogReturn: { gameId, offset, query: searchQuery, sort: sortMode } });
+    onRanking(gameId);
+  }
   const sortFilters: Array<{ label: string; value: HomeSortMode }> = [
     { label: "인기순", value: "popular" },
     { label: "최신순", value: "latest" },
@@ -70,8 +92,7 @@ export function HomeView({
         </div>
         <div className={`${styles.container} ${styles.heroContent}`}>
           <h1>
-            친구와 함께 즐기는,
-            <br />
+            <span className={styles.heroLead}>친구와 함께 즐기는,<br /></span>
             <span>온라인 이상형 월드컵.</span>
           </h1>
         </div>
@@ -83,6 +104,9 @@ export function HomeView({
       >
         <div className={styles.catalogHeading}>
           <h2>월드컵 목록</h2>
+          <span className={styles.resultCount} role="status">
+            {isLoading ? "불러오는 중" : `${normalizedSearchQuery ? "검색 결과" : hasBackendError ? "예시" : "전체"} ${visibleGames.length}개`}
+          </span>
         </div>
         <div className={styles.toolbar}>
           <div className={styles.searchBox} role="search">
@@ -134,22 +158,9 @@ export function HomeView({
               목록을 불러오지 못해 예시 월드컵을 보여드려요. 실제 플레이는 서버
               연결 후 이용할 수 있어요.
             </p>
+            <button className="shrink-0 underline" type="button" onClick={onRetry}>다시 불러오기</button>
           </div>
         )}
-        <p className={styles.resultCount} role="status" aria-live="polite">
-          {isLoading ? (
-            "월드컵을 불러오고 있어요"
-          ) : (
-            <>
-              {normalizedSearchQuery
-                ? "검색 결과"
-                : hasBackendError
-                  ? "예시 월드컵"
-                  : "전체 월드컵"}{" "}
-              <strong>{visibleGames.length}</strong>
-            </>
-          )}
-        </p>
         <div className={styles.grid} aria-busy={isLoading}>
           {isLoading
             ? Array.from({ length: 3 }, (_, index) => (
@@ -171,7 +182,9 @@ export function HomeView({
                   key={game.id}
                   game={game}
                   onJoin={() => onJoin(game.id)}
-                  onRanking={() => onRanking(game.id)}
+                  onRanking={() => openRanking(game.id)}
+                  isExample={hasBackendError}
+                  joiningId={joiningId}
                   onStart={() => onStart(game.id)}
                 />
               ))}
@@ -219,17 +232,22 @@ function getLatestValue(game: WorldcupGame) {
 
 function GameCard({
   game,
+  isExample,
+  joiningId,
   onJoin,
   onRanking,
   onStart,
 }: {
   game: WorldcupGame;
+  isExample: boolean;
+  joiningId: number | null;
   onJoin: () => void;
   onRanking: () => void;
   onStart: () => void;
 }) {
   return (
     <article
+      id={`game-card-${game.id}`}
       className={styles.gameCard}
       aria-labelledby={`home-game-${game.id}`}
     >
@@ -251,24 +269,29 @@ function GameCard({
             <Layers3 size={14} aria-hidden="true" /> 후보{" "}
             {game.participants.toLocaleString()}개
           </span>
-          <button
-            className={styles.rankingButton}
-            type="button"
-            aria-label={`${game.title} 랭킹 보기`}
-            onClick={onRanking}
-          >
-            <BarChart3 size={14} aria-hidden="true" /> 랭킹
-          </button>
+          {!isExample && (
+            <button
+              className={styles.rankingButton}
+              type="button"
+              aria-label={`${game.title} 랭킹 보기`}
+              disabled={joiningId !== null}
+              onClick={onRanking}
+            >
+              <BarChart3 size={14} aria-hidden="true" /> 랭킹
+            </button>
+          )}
         </div>
-        <div className={styles.cardActions}>
-          <button className={styles.soloButton} type="button" onClick={onStart}>
-            <Play size={15} aria-hidden="true" /> 혼자 하기
-          </button>
-          <button className={styles.joinButton} type="button" onClick={onJoin}>
-            <Users size={16} aria-hidden="true" /> 함께하기{" "}
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </button>
-        </div>
+        {!isExample && (
+          <div className={styles.cardActions}>
+            <button className={styles.soloButton} type="button" disabled={joiningId !== null} onClick={onStart}>
+              <Play size={15} aria-hidden="true" /> 혼자 하기
+            </button>
+            <button className={styles.joinButton} type="button" disabled={joiningId !== null} onClick={onJoin}>
+              <Users size={16} aria-hidden="true" /> {joiningId === game.id ? "방 만드는 중" : "함께하기"}{" "}
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
