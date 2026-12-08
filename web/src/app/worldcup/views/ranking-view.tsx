@@ -130,6 +130,7 @@ function RankingView({
                 alt={`${rank.name} 랭킹 이미지`}
                 className={ui.rankImage}
                 src={rank.imageUrl}
+                voteImage
               />
               <strong className={ui.rankName} title={rank.name}>
                 {rank.name}
