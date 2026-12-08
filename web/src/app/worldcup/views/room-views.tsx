@@ -348,7 +348,13 @@ export function PlayView({
             VS
           </span>
         )}
-        {reveal && <WinnerReveal key={reveal.match.id} reveal={reveal} final={finalReveal} />}
+        {reveal && (
+          <WinnerReveal
+            key={`${reveal.match.id}-${reveal.winnerId}`}
+            reveal={reveal}
+            holdWinner={finalReveal || (isSoloMode && match.id === reveal.match.id)}
+          />
+        )}
         {isTieActive && !reveal && (
           <TieBreakerOverlay
             currentMemberId={currentMemberId}
@@ -374,12 +380,12 @@ export function PlayView({
 }
 
 // 다음 카드는 아래에서 바로 로드한다. 이전 두 후보를 한 겹으로 걷어내야 패자가 다시 비치지 않는다.
-function WinnerReveal({ reveal, final }: { reveal: MatchReveal; final: boolean }) {
+function WinnerReveal({ reveal, holdWinner }: { reveal: MatchReveal; holdWinner: boolean }) {
   const fromRight = reveal.winnerId === reveal.match.item_b_id;
   const winner = fromRight ? reveal.match.item_b : reveal.match.item_a;
   const loser = fromRight ? reveal.match.item_a : reveal.match.item_b;
   return (
-    <div className={`${ui.revealLayer} ${fromRight ? ui.winnerFromRight : ""} ${final ? ui.finalReveal : ""}`}
+    <div className={`${ui.revealLayer} ${fromRight ? ui.winnerFromRight : ""} ${holdWinner ? ui.finalReveal : ""}`}
       role="status" aria-label={`${winner.name} 승리`}>
       <div className={ui.outgoingCard} aria-hidden="true">
         <MediaPreview src={loser.image_url} alt="" className={ui.votePreview} eager voteImage />
