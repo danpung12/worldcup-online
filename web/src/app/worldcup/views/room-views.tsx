@@ -762,11 +762,13 @@ function ChatPanel({
                             isOwnGroup ? "justify-end" : "justify-start"
                           }`}
                         >
-                          {isOwnGroup && (chat.delivery || isLastInGroup) && (
+                          {isOwnGroup && (isLastInGroup || chat.delivery === "unconfirmed") && (
                             <span className="shrink-0 pb-0.5 text-[10px] leading-[1.3] tracking-[-0.08px] text-[#63727c] md:text-[11px]">
-                              {chat.delivery
-                                ? <span role="status">{chat.delivery === "sending" ? "전송 중" : "전송 확인 지연"}</span>
-                                : <time>{formatChatTime(chat.createdAt)}</time>}
+                              {chat.delivery === "unconfirmed" ? (
+                                <span role="status">전송 확인 지연</span>
+                              ) : (
+                                <time dateTime={chat.createdAt}>{formatChatTime(chat.createdAt)}</time>
+                              )}
                             </span>
                           )}
                           <p
