@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Check,
@@ -31,6 +31,7 @@ import {
   updateWorldcupGame,
   updateWorldcupItem,
   uploadCandidateImage,
+  type BackendWorldcupGame,
   type BackendWorldcupItem,
   type MyWorldcupGame,
 } from "@/lib/worldcup";
@@ -105,6 +106,9 @@ function StatusNotice({ children }: { children: React.ReactNode }) {
   );
 }
 
+type GameInfoEdit = { gameId: number; title: string; description: string };
+type SaveGameInfo = (edit: GameInfoEdit) => Promise<MyWorldcupGame>;
+
 export function CreateView({
   authUser,
   onComplete,
@@ -120,6 +124,33 @@ export function CreateView({
   const [notice, setNotice] = useState<string | null>(null);
   const [viewReady, setViewReady] = useState(false);
   const userId = authUser?.id;
+  // 저장 중인 게임의 표시값만 덮어 목록과 편집 화면을 오가거나 목록을 다시 받아도 유지한다.
+  const infoMutationKey = ["edit-worldcup-info", userId] as const;
+  const pendingEdits = useMutationState({
+    filters: { mutationKey: infoMutationKey, status: "pending", exact: true },
+    select: (mutation) => mutation.state.variables as GameInfoEdit,
+  });
+  const saveInfo = useMutation({
+    mutationKey: infoMutationKey,
+    mutationFn: ({ gameId, title, description }: GameInfoEdit) =>
+      updateWorldcupGame(gameId, { title, description }),
+    onSuccess: async (saved, { gameId }) => {
+      const detailKey = queryKeys.gameDetail(gameId);
+      await Promise.all([queryKeys.myGames, detailKey].map((queryKey) =>
+        queryClient.cancelQueries({ queryKey }),
+      ));
+      const info = { title: saved.title, description: saved.description, updated_at: saved.updated_at };
+      queryClient.setQueryData<MyWorldcupGame[]>(queryKeys.myGames, (rows) =>
+        rows?.map((row) => row.id === gameId ? { ...row, ...info } : row),
+      );
+      queryClient.setQueryData<BackendWorldcupGame>(detailKey, (game) =>
+        game ? { ...game, ...info } : game,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.games });
+    },
+    onError: () => setNotice("월드컵 정보를 저장하지 못했어요. 수정 화면에서 다시 시도해 주세요."),
+    onMutate: () => setNotice(null),
+  });
   useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(() => {
@@ -215,6 +246,8 @@ export function CreateView({
       <WorldcupDetailEditor
         key={selectedMyGameId}
         gameId={selectedMyGameId}
+        pendingEdit={pendingEdits.find((edit) => edit.gameId === selectedMyGameId)}
+        onSaveInfo={saveInfo.mutateAsync}
         draftKey={`edit-worldcup:${authUser.id}:${selectedMyGameId}`}
         onBack={() => openEditor("list")}
         onChanged={refreshMyGames}
@@ -272,6 +305,8 @@ export function CreateView({
             <MyWorldcupCard
               key={game.id}
               game={game}
+              pendingEdit={pendingEdits.find((edit) => edit.gameId === game.id)}
+              onSaveInfo={saveInfo.mutateAsync}
               onChanged={refreshMyGames}
               onEdit={() => {
                 openEditor("detail", game.id);
@@ -286,21 +321,25 @@ export function CreateView({
 
 function MyWorldcupCard({
   game,
+  pendingEdit,
+  onSaveInfo,
   onChanged,
   onEdit,
 }: {
   game: MyWorldcupGame;
+  pendingEdit?: GameInfoEdit;
+  onSaveInfo: SaveGameInfo;
   onChanged: () => Promise<void>;
   onEdit: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(game.title);
   const [description, setDescription] = useState(game.description ?? "");
-  const [isSaving, setIsSaving] = useState(false);
+  const isSaving = Boolean(pendingEdit);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { summary, sources } = splitDescription(game.description);
+  const { summary, sources } = splitDescription(pendingEdit?.description ?? game.description);
 
   async function handleSave() {
     if (!title.trim()) {
@@ -308,20 +347,18 @@ function MyWorldcupCard({
       return;
     }
 
-    setIsSaving(true);
     setErrorMessage(null);
+    setIsEditing(false);
 
     try {
-      await updateWorldcupGame(game.id, {
-        description: description.trim() || undefined,
+      await onSaveInfo({
+        gameId: game.id,
+        description: description.trim(),
         title: title.trim(),
       });
-      await onChanged();
-      setIsEditing(false);
     } catch {
+      setIsEditing(true);
       setErrorMessage("수정에 실패했습니다.");
-    } finally {
-      setIsSaving(false);
     }
   }
 
@@ -377,7 +414,7 @@ function MyWorldcupCard({
           ) : (
             <>
               <h2 className="line-clamp-2 text-[18px] font-semibold leading-[1.2] tracking-[-0.12px] text-[#25343e] md:text-[20px] md:leading-[1.2] md:tracking-[-0.12px]">
-                {game.title}
+                {pendingEdit?.title ?? game.title}
               </h2>
               {summary && (
                 <p className="mt-1 line-clamp-2 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c] md:text-[15px] md:leading-[1.45]">
@@ -406,7 +443,7 @@ function MyWorldcupCard({
                 <span>플레이 {game.play_count.toLocaleString()}회</span>
               </div>
               <p className="mt-2 text-[12px] tracking-[-0.12px] text-[#63727c]">
-                최근 수정 {formatMyWorldcupDate(game.updated_at)}
+                {isSaving ? "저장 중" : `최근 수정 ${formatMyWorldcupDate(game.updated_at)}`}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
@@ -421,7 +458,7 @@ function MyWorldcupCard({
                   className={myWorldcupActionButtonClass}
                   data-variant="danger"
                   type="button"
-                  disabled={isDeleting}
+                  disabled={isDeleting || isSaving}
                   onClick={() => setShowDeleteConfirm(true)}
                 >
                   <Trash2 className="size-4" />
@@ -484,11 +521,15 @@ function MyWorldcupCard({
 
 function WorldcupDetailEditor({
   gameId,
+  pendingEdit,
+  onSaveInfo,
   onBack,
   onChanged,
   draftKey,
 }: {
   gameId: number;
+  pendingEdit?: GameInfoEdit;
+  onSaveInfo: SaveGameInfo;
   onBack: () => void;
   onChanged: () => Promise<void>;
   draftKey: string;
@@ -509,7 +550,7 @@ function WorldcupDetailEditor({
     gameId: number;
     title: string;
   } | null>(null);
-  const [isSavingGame, setIsSavingGame] = useState(false);
+  const isSavingGame = Boolean(pendingEdit);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dirtyCandidates, setDirtyCandidates] = useState<Set<number>>(
@@ -641,11 +682,6 @@ function WorldcupDetailEditor({
     };
   }, [draftKey]);
 
-  function handleBack() {
-    if (isSavingGame) return;
-    onBack();
-  }
-
   function updateGameDraft(
     patch: Partial<Omit<NonNullable<typeof gameDraft>, "gameId">>,
   ) {
@@ -671,21 +707,20 @@ function WorldcupDetailEditor({
       return;
     }
 
-    setIsSavingGame(true);
+    if (isSavingGame) return;
     setErrorMessage(null);
 
     try {
-      await updateWorldcupGame(gameId, {
-        description: description.trim() || undefined,
+      await onSaveInfo({
+        gameId,
+        description: description.trim(),
         title: title.trim(),
       });
-      await refreshDetail();
-      setGameDraft(null);
+      // 저장하는 사이에 새로 입력한 내용은 다음 수정 초안으로 유지한다.
+      setGameDraft((draft) => draft === gameDraft ? null : draft);
       setNotice("월드컵 정보를 저장했어요.");
     } catch {
       setErrorMessage("월드컵 정보를 저장하지 못했습니다.");
-    } finally {
-      setIsSavingGame(false);
     }
   }
 
@@ -725,14 +760,13 @@ function WorldcupDetailEditor({
     <section className={ui.page}>
       <PageIntro
         label="내 월드컵 / 수정"
-        title="월드컵 수정하기"
+        title={pendingEdit?.title ?? game?.title ?? "월드컵 수정하기"}
         description="이 브라우저에 임시 저장 · 저장 버튼을 누르면 반영"
         action={
           <button
             className={ui.secondary}
             type="button"
-            disabled={isSavingGame}
-            onClick={handleBack}
+            onClick={onBack}
           >
             <ArrowLeft size={15} /> 목록
           </button>

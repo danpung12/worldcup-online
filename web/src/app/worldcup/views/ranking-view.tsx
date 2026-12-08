@@ -219,7 +219,7 @@ function CommentSection({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const {
-    data: comments = [],
+    data: savedComments = [],
     isError,
     isLoading,
   } = useQuery({
@@ -230,16 +230,16 @@ function CommentSection({
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createWorldcupComment({
-        content,
-        gameId,
-        nickname,
-      }),
+    mutationFn: (draft: { content: string; nickname: string }) =>
+      createWorldcupComment({ ...draft, gameId }),
     onError: () => {
       setErrorMessage("댓글을 등록하지 못했습니다.");
     },
-    onSuccess: () => {
+    onSuccess: async (saved) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.comments(gameId) });
+      queryClient.setQueryData<WorldcupComment[]>(queryKeys.comments(gameId), (rows = []) =>
+        [saved, ...rows.filter((row) => row.id !== saved.id)],
+      );
       setContent("");
       setErrorMessage(null);
       void queryClient.invalidateQueries({
@@ -253,7 +253,11 @@ function CommentSection({
     onError: () => {
       setErrorMessage("댓글을 삭제하지 못했습니다.");
     },
-    onSuccess: () => {
+    onSuccess: async (_, id) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.comments(gameId) });
+      queryClient.setQueryData<WorldcupComment[]>(queryKeys.comments(gameId), (rows) =>
+        rows?.filter((row) => row.id !== id),
+      );
       setErrorMessage(null);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.comments(gameId),
@@ -261,15 +265,29 @@ function CommentSection({
     },
   });
 
+  // 요청 중인 행만 화면에 더하거나 숨겨서, 실패해도 다른 사용자의 댓글과 정렬 순서를 보존한다.
+  const comments = deleteMutation.isPending
+    ? savedComments.filter((row) => row.id !== deleteMutation.variables)
+    : savedComments;
+  const pendingComment = createMutation.isPending && createMutation.variables ? {
+    ...createMutation.variables,
+    id: -1,
+    user_id: null,
+    created_at: new Date(createMutation.submittedAt).toISOString(),
+  } : null;
+  const commentCount = comments.length + (pendingComment ? 1 : 0);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (createMutation.isPending) return;
 
     if (!nickname.trim() || !content.trim()) {
       setErrorMessage("닉네임과 댓글을 입력해주세요.");
       return;
     }
 
-    createMutation.mutate();
+    setErrorMessage(null);
+    createMutation.mutate({ content: content.trim(), nickname: nickname.trim() });
   };
 
   return (
@@ -285,7 +303,7 @@ function CommentSection({
                 유저 의견
               </h2>
               <p className="mt-0.5 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#63727c]">
-                {comments.length.toLocaleString()}개의 댓글
+                {commentCount.toLocaleString()}개의 댓글
               </p>
             </div>
           </div>
@@ -300,6 +318,7 @@ function CommentSection({
               className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-semibold tracking-[-0.224px] text-[#25343e] outline-none placeholder:text-[#6d7e89]"
               maxLength={20}
               placeholder="익명"
+              readOnly={createMutation.isPending}
               value={nickname}
               onChange={(event) => setNickname(event.target.value)}
             />
@@ -307,6 +326,7 @@ function CommentSection({
           <div className="rounded-[18px] border border-[#dce5eb] bg-white focus-within:border-[#27729b]">
             <textarea
               aria-label="댓글 내용"
+              readOnly={createMutation.isPending}
               className="min-h-[92px] w-full resize-none rounded-[18px] bg-white px-4 py-3 text-[15px] leading-[1.5] tracking-[-0.224px] text-[#25343e] outline-none placeholder:text-[#6d7e89]"
               maxLength={300}
               placeholder="한마디 남기기"
@@ -340,6 +360,7 @@ function CommentSection({
       </div>
 
       <div>
+        {pendingComment && <CommentRow comment={pendingComment} authUser={null} pending />}
         {isLoading && (
           <div className="flex items-center justify-center gap-2 px-4 py-8 text-[14px] tracking-[-0.224px] text-[#63727c]">
             <Loader2 className="size-4 animate-spin" />
@@ -351,7 +372,7 @@ function CommentSection({
             댓글을 불러오지 못했습니다.
           </div>
         )}
-        {!isLoading && !isError && comments.length === 0 && (
+        {!isLoading && !isError && commentCount === 0 && (
           <div className="px-4 py-8 text-center text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
             아직 댓글이 없습니다.
           </div>
@@ -376,12 +397,14 @@ function CommentRow({
   authUser,
   comment,
   isDeleting,
+  pending = false,
   onDelete,
 }: {
   authUser: AuthUser | null;
   comment: WorldcupComment;
-  isDeleting: boolean;
-  onDelete: () => void;
+  isDeleting?: boolean;
+  pending?: boolean;
+  onDelete?: () => void;
 }) {
   const canDelete = Boolean(authUser?.id && comment.user_id === authUser.id);
 
@@ -394,7 +417,7 @@ function CommentRow({
               {comment.nickname}
             </strong>
             <time className="text-[12px] leading-none tracking-[-0.12px] text-[#6d7e89]">
-              {formatCommentDate(comment.created_at)}
+              {pending ? "등록 중" : formatCommentDate(comment.created_at)}
             </time>
           </div>
           <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.55] tracking-[-0.224px] text-[#425563]">
