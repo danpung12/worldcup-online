@@ -1384,19 +1384,26 @@ function SoloStartModal({
       </div>
 
       {roundOptions.length > 0 && (
-        <label className="mt-5 flex items-center justify-between gap-3 text-[15px] font-semibold text-[#25343e]">
-          시작 라운드
-          <select
-            className="h-11 rounded-xl border border-[#dce5eb] bg-white px-3 text-base"
-            value={selectedRoundSize}
-            disabled={isStarting}
-            onChange={(event) => setSelectedRoundSize(Number(event.target.value))}
-          >
+        <fieldset className="mt-5" disabled={isStarting}>
+          <legend className="text-[15px] font-semibold text-[#25343e]">시작 라운드</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
             {roundOptions.map((size) => (
-              <option key={size} value={size}>{size}강</option>
+              <label key={size} className="relative min-w-20 flex-1">
+                <input
+                  className="peer sr-only"
+                  type="radio"
+                  name="solo-start-round"
+                  value={size}
+                  checked={selectedRoundSize === size}
+                  onChange={() => setSelectedRoundSize(size)}
+                />
+                <span className="flex h-11 cursor-pointer items-center justify-center rounded-xl border border-[#dce5eb] bg-white text-[15px] text-[#25343e] peer-checked:border-[#27729b] peer-checked:bg-[#dceef7] peer-checked:font-semibold peer-checked:text-[#245a7a] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#27729b] peer-disabled:cursor-default">
+                  {size}강
+                </span>
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
       )}
 
       {errorMessage && (
@@ -1416,7 +1423,7 @@ function SoloStartModal({
         ) : (
           <Play className="size-4 fill-current" />
         )}
-        {!authLoaded ? "로그인 상태 확인 중" : isStarting ? "시작 중" : selectedRoundSize ? "시작하기" : "전체 후보로 시작"}
+        {!authLoaded ? "로그인 상태 확인 중" : isStarting ? "시작 중" : selectedRoundSize ? `${selectedRoundSize}강 시작` : "전체 후보로 시작"}
       </button>
     </dialog>
   );
