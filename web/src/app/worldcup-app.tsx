@@ -533,6 +533,9 @@ export default function WorldcupApp({
       });
       if (currentMatch && confirmedWinner !== null) {
         revealWinner(currentMatch, confirmedWinner);
+      } else if (isSoloMode && pendingVoteItemIdRef.current !== null &&
+        (transitionKey !== null || ("status" in update && update.status === "voting"))) {
+        clearReveal();
       }
       setIsStarting(false);
       setIsVoting(false);
@@ -592,6 +595,7 @@ export default function WorldcupApp({
           return;
         }
         clearTieDecisionTimer();
+        if (isSoloMode) clearReveal();
         const nextTieBreakerMemberId = update.tieBreakerMemberId ?? update.tieMembers ?? null;
         currentMatchIdRef.current = update.match.id;
         settledMatchIdRef.current = null;
@@ -631,9 +635,11 @@ export default function WorldcupApp({
     },
     [
       addVoteStamp,
+      clearReveal,
       clearTieDecisionTimer,
       currentMember?.memberId,
       currentMatch,
+      isSoloMode,
       players.length,
       revealWinner,
       selectedItemId,
@@ -839,6 +845,9 @@ export default function WorldcupApp({
     const votedMatchId = currentMatchIdRef.current;
 
     pendingVoteItemIdRef.current = selectItemId;
+    // 혼자 하기에서는 선택한 후보를 바로 보여주고, 대진 전환은 서버 확정에 맡긴다.
+    const previewSoloVote = isSoloMode && players.length === 1 && currentMatch?.id === votedMatchId;
+    if (previewSoloVote && currentMatch) revealWinner(currentMatch, selectItemId, "soloVote");
     setGameNotice(null);
     setSelectedItemId(selectItemId);
     addVoteStamp({
@@ -856,6 +865,7 @@ export default function WorldcupApp({
       // ACK보다 먼저 수신한 서버의 확정 투표는 되돌리지 않는다.
       if (confirmedVotesRef.current?.matchId === votedMatchId &&
           confirmedVotesRef.current?.choices.get(currentMember.memberId) === selectItemId) return;
+      if (previewSoloVote) clearReveal();
       setIsVoting(false);
       setSelectedItemId(previousSelectedItemId);
 

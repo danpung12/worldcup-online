@@ -4,25 +4,29 @@ import type { MatchResponse } from "@/lib/room-socket";
 
 export type MatchReveal = { match: MatchResponse; winnerId: number };
 
-// 서버가 확정한 이전 대진만 700ms 동안 다음 화면 위에 유지한다.
+// 연출은 700ms 동안 재생하고, 혼자 하기 응답이 늦으면 승자 카드를 그대로 유지한다.
 export function useMatchReveal() {
   const [reveal, setReveal] = useState<MatchReveal | null>(null);
+  const [soloPreview, setSoloPreview] = useState<MatchReveal | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastMatchId = useRef<number | null>(null);
+  const lastReveal = useRef<MatchReveal | null>(null);
 
   const clearReveal = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    lastMatchId.current = null;
+    lastReveal.current = null;
+    setSoloPreview(null);
     setReveal(null);
   }, []);
 
-  const revealWinner = useCallback((match: MatchResponse, winnerId: number) => {
-    // The same outcome may arrive through both the socket event and vote ack.
-    if (lastMatchId.current === match.id) return;
-    lastMatchId.current = match.id;
+  const revealWinner = useCallback((match: MatchResponse, winnerId: number, source: "soloVote" | "server" = "server") => {
+    const next = { match, winnerId };
+    setSoloPreview(source === "soloVote" ? next : null);
+    // 서버가 같은 승자를 확인하면 클릭 시점에 시작한 연출을 이어간다.
+    if (lastReveal.current?.match.id === match.id && lastReveal.current.winnerId === winnerId) return;
+    lastReveal.current = next;
     if (timer.current) clearTimeout(timer.current);
-    setReveal({ match, winnerId });
+    setReveal(next);
     timer.current = setTimeout(() => {
       setReveal(null);
       timer.current = null;
@@ -36,5 +40,5 @@ export function useMatchReveal() {
     [],
   );
 
-  return { reveal, revealWinner, clearReveal };
+  return { reveal: reveal ?? soloPreview, revealWinner, clearReveal };
 }
