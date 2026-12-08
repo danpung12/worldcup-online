@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { fetchAuthMe } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -16,6 +17,7 @@ function clearLoginQuery() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const isLoaded = useAuthStore((state) => state.isLoaded);
   const setLoaded = useAuthStore((state) => state.setLoaded);
   const setLoggedOut = useAuthStore((state) => state.setLoggedOut);
@@ -55,5 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [setLoaded, setLoggedOut, setUser]);
 
-  return isLoaded ? <>{children}</> : null;
+  // 공개 카탈로그와 랭킹은 인증 확인 전에도 HTML로 제공한다.
+  const publicPage = pathname === "/" || pathname?.startsWith("/ranking/");
+  return publicPage || isLoaded ? children : null;
 }

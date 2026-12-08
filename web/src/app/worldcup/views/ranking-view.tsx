@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AuthUser } from "@/lib/auth";
+import { useAuthStore } from "@/store/auth-store";
 import {
   createWorldcupComment,
   deleteWorldcupComment,
@@ -79,6 +80,7 @@ function RankingView({
   joining: boolean;
   onJoin: () => void;
 }) {
+  const authLoaded = useAuthStore((state) => state.isLoaded);
   const [expandedRank, setExpandedRank] = useState<
     WorldcupGame["ranking"][number] | null
   >(null);
@@ -98,7 +100,7 @@ function RankingView({
         title={game.title}
       />
       <div className={ui.content}>
-        <button className={`${ui.primary} mb-4`} type="button" disabled={joining} onClick={onJoin}>
+        <button className={`${ui.primary} mb-4`} type="button" disabled={!authLoaded || joining} onClick={onJoin}>
           <Play size={15} aria-hidden="true" /> {joining ? "방 만드는 중" : "함께하기"}
         </button>
         <div className={ui.rankingSummary}>
@@ -150,11 +152,11 @@ function RankingView({
             {expanded ? "상위 10명만 보기" : `전체 ${game.ranking.length}명 보기`}
           </button>
         )}
-        <CommentSection
+        {authLoaded && <CommentSection
           key={`${game.id}:${authUser?.id ?? "guest"}:${authUser?.nickname ?? "익명"}`}
           authUser={authUser}
           gameId={game.id}
-        />
+        />}
       </div>
       {expandedRank && (
         <RankMediaDialog

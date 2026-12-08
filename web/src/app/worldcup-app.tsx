@@ -1161,9 +1161,6 @@ export default function WorldcupApp({
             joiningId={joiningId}
             onRetry={() => void retryGames()}
             onJoin={handleGameJoin}
-            onRanking={(id) => {
-              router.push(`/ranking/${id}`);
-            }}
             onStart={handleGameStart}
           />
         )}
