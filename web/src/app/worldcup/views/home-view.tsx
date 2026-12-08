@@ -23,6 +23,12 @@ import { ImageCredit } from "./image-credit";
 
 type HomeSortMode = "popular" | "latest";
 
+// 대표 후보가 바뀌면 이전 사진의 초점을 물려받지 않도록 이미지 주소로 구분한다.
+const mobileCoverFocus: Record<string, string> = {
+  "https://pub-5a1f4840dba34b6b82c6ee77d0359545.r2.dev/images/9a66a330-bb3e-460d-8b9d-e0549090dc45.jpg": styles.gunhoCover,
+  "https://pub-5a1f4840dba34b6b82c6ee77d0359545.r2.dev/images/704cf205-76e0-487c-b193-4cdf91c79296.jpg": styles.nayeonCover,
+};
+
 export function HomeView({
   games,
   hasBackendError,
@@ -259,7 +265,6 @@ function GameCard({
           src={game.imageUrl}
           title={game.title}
         />
-        <span className={styles.roundBadge}>{game.rounds}강</span>
       </div>
       <div className={styles.cardBody}>
         <h3 id={`home-game-${game.id}`} title={game.title}>
@@ -331,10 +336,10 @@ function HomeThumbnail({ src, title }: { src: string; title: string }) {
         src={thumbnail}
         fill
         sizes="(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) calc((100vw - 72px) / 2), 370px"
-        className={styles.thumbnail}
+        className={`${styles.thumbnail} ${mobileCoverFocus[src] ?? ""}`}
         onError={() => setHasError(true)}
       />
-      <ImageCredit src={thumbnail} />
+      <ImageCredit src={thumbnail} compact />
     </>
   );
 }

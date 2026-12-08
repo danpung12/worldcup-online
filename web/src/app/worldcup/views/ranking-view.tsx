@@ -105,15 +105,9 @@ function RankingView({
         </button>
         <div className={ui.rankingSummary}>
           <h2 className={ui.sectionLabel}>
-            전체 순위 <span>{game.ranking.length}</span>
+            {hasNoWins ? "첫 우승을 기다리는 후보들" : "전체 순위"} <span>{game.ranking.length}</span>
           </h2>
         </div>
-        {hasNoWins && (
-          <p className={ui.rankingNotice}>
-            <Trophy size={16} aria-hidden="true" />
-            아직 우승 기록이 없어요. 게임을 끝내면 우승 횟수가 반영돼요.
-          </p>
-        )}
         <div className={`${ui.surface} ${ui.rankingList}`}>
           {game.ranking.length === 0 && (
             <p className={ui.empty}>아직 등록된 후보가 없습니다.</p>
@@ -121,15 +115,17 @@ function RankingView({
           {visibleRanks.map((rank, index) => (
             <button
               key={`${rank.name}-${index}`}
-              className={`${ui.rankRow} ${index === 0 && rank.wins > 0 ? ui.rankLeader : ""}`}
+              className={`${ui.rankRow} ${hasNoWins ? ui.unrankedRow : ""} ${index === 0 && rank.wins > 0 ? ui.rankLeader : ""}`}
               type="button"
-              aria-label={`${index + 1}위 ${rank.name}, ${rank.wins}회 우승, 크게 보기`}
+              aria-label={hasNoWins ? `${rank.name}, 크게 보기` : `${index + 1}위 ${rank.name}, ${rank.wins}회 우승, 크게 보기`}
               onClick={() => setExpandedRank(rank)}
             >
-              <span className={ui.rankNumber}>
-                {index === 0 && rank.wins > 0 && <Trophy aria-hidden="true" />}
-                {String(index + 1).padStart(2, "0")}
-              </span>
+              {!hasNoWins && (
+                <span className={ui.rankNumber}>
+                  {index === 0 && rank.wins > 0 && <Trophy aria-hidden="true" />}
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              )}
               <MediaPreview
                 alt={`${rank.name} 랭킹 이미지`}
                 className={ui.rankImage}
@@ -138,18 +134,22 @@ function RankingView({
               <strong className={ui.rankName} title={rank.name}>
                 {rank.name}
               </strong>
-              <span className={ui.rankWins}>
-                <strong>{rank.wins.toLocaleString()}</strong>
-                <span>회 우승</span>
-              </span>
-              <Expand size={15} className="text-[#71838e]" aria-hidden="true" />
+              {!hasNoWins && (
+                <>
+                  <span className={ui.rankWins}>
+                    <strong>{rank.wins.toLocaleString()}</strong>
+                    <span>회 우승</span>
+                  </span>
+                  <Expand size={15} className="text-[#71838e]" aria-hidden="true" />
+                </>
+              )}
             </button>
           ))}
         </div>
         {game.ranking.length > 10 && (
           <button className={`${ui.secondary} mt-3 w-full`} type="button" aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}>
-            {expanded ? "상위 10명만 보기" : `전체 ${game.ranking.length}명 보기`}
+            {expanded ? (hasNoWins ? "처음 10명만 보기" : "상위 10명만 보기") : `전체 ${game.ranking.length}명 보기`}
           </button>
         )}
         {authLoaded && <CommentSection
