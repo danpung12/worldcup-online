@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useAuthStore } from "@/store/auth-store";
 import { useWorldcupStore } from "@/store/worldcup-store";
 import {
   AlertCircle,
@@ -28,7 +30,6 @@ export function HomeView({
   joiningId,
   onRetry,
   onJoin,
-  onRanking,
   onStart,
 }: {
   games: WorldcupGame[];
@@ -37,7 +38,6 @@ export function HomeView({
   joiningId: number | null;
   onRetry: () => void;
   onJoin: (id: number) => void;
-  onRanking: (id: number) => void;
   onStart: (id: number) => void;
 }) {
   const [returnTo] = useState(() => useWorldcupStore.getState().catalogReturn);
@@ -54,10 +54,9 @@ export function HomeView({
   }, [returnTo, isLoading]);
 
   // 랭킹에서 돌아올 때 같은 카드와 탐색 조건을 복원한다.
-  function openRanking(gameId: number) {
+  function rememberCard(gameId: number) {
     const offset = document.getElementById(`game-card-${gameId}`)?.getBoundingClientRect().top ?? 0;
     useWorldcupStore.setState({ catalogReturn: { gameId, offset, query: searchQuery, sort: sortMode } });
-    onRanking(gameId);
   }
   const sortFilters: Array<{ label: string; value: HomeSortMode }> = [
     { label: "인기순", value: "popular" },
@@ -182,7 +181,7 @@ export function HomeView({
                   key={game.id}
                   game={game}
                   onJoin={() => onJoin(game.id)}
-                  onRanking={() => openRanking(game.id)}
+                  onOpenRanking={() => rememberCard(game.id)}
                   isExample={hasBackendError}
                   joiningId={joiningId}
                   onStart={() => onStart(game.id)}
@@ -235,16 +234,19 @@ function GameCard({
   isExample,
   joiningId,
   onJoin,
-  onRanking,
+  onOpenRanking,
   onStart,
 }: {
   game: WorldcupGame;
   isExample: boolean;
   joiningId: number | null;
   onJoin: () => void;
-  onRanking: () => void;
+  onOpenRanking: () => void;
   onStart: () => void;
 }) {
+  const authLoaded = useAuthStore((state) => state.isLoaded);
+  const rankingHref = `/ranking/${game.id}`;
+  const canNavigate = !isExample && joiningId === null;
   return (
     <article
       id={`game-card-${game.id}`}
@@ -261,7 +263,9 @@ function GameCard({
       </div>
       <div className={styles.cardBody}>
         <h3 id={`home-game-${game.id}`} title={game.title}>
-          {game.title}
+          {canNavigate ? (
+            <Link href={rankingHref} prefetch={false} onNavigate={onOpenRanking}>{game.title}</Link>
+          ) : game.title}
         </h3>
         <p className={styles.cardDescription}>{game.description}</p>
         <div className={styles.cardMeta}>
@@ -269,24 +273,24 @@ function GameCard({
             <Layers3 size={14} aria-hidden="true" /> 후보{" "}
             {game.participants.toLocaleString()}개
           </span>
-          {!isExample && (
-            <button
+          {canNavigate && (
+            <Link
               className={styles.rankingButton}
-              type="button"
+              href={rankingHref}
+              prefetch={false}
               aria-label={`${game.title} 랭킹 보기`}
-              disabled={joiningId !== null}
-              onClick={onRanking}
+              onNavigate={onOpenRanking}
             >
               <BarChart3 size={14} aria-hidden="true" /> 랭킹
-            </button>
+            </Link>
           )}
         </div>
         {!isExample && (
           <div className={styles.cardActions}>
-            <button className={styles.soloButton} type="button" disabled={joiningId !== null} onClick={onStart}>
+            <button className={styles.soloButton} type="button" disabled={!authLoaded || joiningId !== null} onClick={onStart}>
               <Play size={15} aria-hidden="true" /> 혼자 하기
             </button>
-            <button className={styles.joinButton} type="button" disabled={joiningId !== null} onClick={onJoin}>
+            <button className={styles.joinButton} type="button" disabled={!authLoaded || joiningId !== null} onClick={onJoin}>
               <Users size={16} aria-hidden="true" /> {joiningId === game.id ? "방 만드는 중" : "함께하기"}{" "}
               <ArrowUpRight size={15} aria-hidden="true" />
             </button>

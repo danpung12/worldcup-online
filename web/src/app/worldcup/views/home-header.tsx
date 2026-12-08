@@ -9,6 +9,7 @@ import {
   UserRound,
 } from "lucide-react";
 import type { AuthUser } from "@/lib/auth";
+import { useAuthStore } from "@/store/auth-store";
 import styles from "./home.module.css";
 
 export function HomeHeader({
@@ -34,6 +35,7 @@ export function HomeHeader({
   onShare: () => void;
   shareLabel: string;
 }) {
+  const authLoaded = useAuthStore((state) => state.isLoaded);
   return (
     <header
       className={`${styles.header} ${compact ? styles.compactHeader : ""}`}
@@ -79,6 +81,7 @@ export function HomeHeader({
                 type="button"
                 className={styles.createButton}
                 onClick={onCreate}
+                disabled={!authLoaded}
               >
                 <Plus size={17} aria-hidden="true" />
                 <span>만들기</span>
@@ -105,6 +108,7 @@ export function HomeHeader({
                   type="button"
                   className={styles.loginButton}
                   onClick={onLogin}
+                  disabled={!authLoaded}
                   aria-label="카카오 로그인"
                 >
                   <svg
