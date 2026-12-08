@@ -1,4 +1,5 @@
 import { apiBaseUrl, fetchWithAuthRefresh, socketBaseUrl } from "@/lib/api-client";
+import { linkVoteImage, makeVoteImage, readVoteImage } from "./vote-image-upload";
 
 export type WorldcupGame = {
   id: number;
@@ -213,7 +214,7 @@ export async function fetchWorldcupGameDetail(gameId: number) {
   return response.json() as Promise<BackendWorldcupGame>;
 }
 
-export async function uploadImageFile(file: File) {
+async function uploadImageFile(file: File) {
   const presignedResponse = await fetchWithAuthRefresh(`${apiBaseUrl}/upload/presigned-url`, {
     body: JSON.stringify({
       contentType: file.type,
@@ -244,6 +245,18 @@ export async function uploadImageFile(file: File) {
   }
 
   return presigned.fileUrl;
+}
+
+// 등록·추가·교체에서 동일하게 원본을 먼저 보존한다. 보조 이미지 실패는 등록을 막지 않는다.
+export async function uploadCandidateImage(file: File) {
+  const original = await uploadImageFile(file);
+  try {
+    const preview = await makeVoteImage(file);
+    if (!preview) return original;
+    return linkVoteImage(original, preview === file ? original : await uploadImageFile(preview));
+  } catch {
+    return original;
+  }
 }
 
 export async function createWorldcupGame(input: CreateWorldcupGameInput) {
@@ -409,7 +422,7 @@ export function mapBackendGame(game: BackendWorldcupGame): WorldcupGame {
     rounds: game.items.length,
     updatedAt: formatUpdatedAt(game.updated_at),
     updatedAtTime: new Date(game.updated_at).getTime(),
-    imageUrl,
+    imageUrl: readVoteImage(imageUrl)?.original ?? imageUrl,
     candidates: game.items.map((item) => item.name),
     ranking: rankedItems.map((item) => ({
       imageUrl: item.image_url,

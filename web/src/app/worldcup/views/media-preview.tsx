@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { ImageOff, Play } from "lucide-react";
 import { ImageCredit } from "./image-credit";
-import { getMediaImageSrc, getYouTubeId } from "./media-source";
+import { getMediaImageSrc, getVoteImageOptions, getYouTubeId } from "./media-source";
 
 export function MediaPreview({
   alt,
@@ -12,6 +12,7 @@ export function MediaPreview({
   fit = "cover",
   isPlaying = false,
   eager = false,
+  voteImage = false,
   onPlay,
   playControl = "overlay",
   src,
@@ -21,6 +22,7 @@ export function MediaPreview({
   fit?: "cover" | "contain";
   isPlaying?: boolean;
   eager?: boolean;
+  voteImage?: boolean;
   onPlay?: () => void;
   playControl?: "overlay" | "corner";
   src: string;
@@ -29,6 +31,12 @@ export function MediaPreview({
   const imageSrc = getMediaImageSrc(src);
   const thumbnail = videoId ? imageSrc : null;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [retryOriginalSrc, setRetryOriginalSrc] = useState<string | null>(null);
+  const imageOptions = voteImage ? getVoteImageOptions(src) : {
+    src: imageSrc, width: 820, height: 520, unoptimized: !videoId,
+  };
+  const retryOriginal = retryOriginalSrc === imageSrc;
+  const hasOriginalFallback = imageOptions.src !== imageSrc || !imageOptions.unoptimized;
 
   if (videoId && isPlaying) {
     return (
@@ -59,12 +67,18 @@ export function MediaPreview({
           key={imageSrc}
           alt={alt}
           className={`size-full ${fit === "contain" ? "object-contain" : "object-cover"}`}
-          height={520}
+          {...imageOptions}
           loading={eager ? "eager" : "lazy"}
-          src={imageSrc}
-          unoptimized={!videoId}
-          onError={() => setFailedSrc(imageSrc)}
-          width={820}
+          src={retryOriginal ? imageSrc : imageOptions.src}
+          unoptimized={retryOriginal || imageOptions.unoptimized}
+          onError={() => {
+            // 투표용 파일이나 실시간 변환이 실패하면 원본으로 한 번 더 표시한다.
+            if (voteImage && !retryOriginal && hasOriginalFallback) {
+              setRetryOriginalSrc(imageSrc);
+            } else {
+              setFailedSrc(imageSrc);
+            }
+          }}
         />
       )}
       {thumbnail && onPlay && (
@@ -127,11 +141,11 @@ export function ExpandedMedia({ alt, src }: { alt: string; src: string }) {
           alt={alt}
           className="block max-h-[72vh] w-full object-contain bg-black"
           height={760}
-          src={src}
+          src={getMediaImageSrc(src)}
           unoptimized
           width={760}
         />
-        <ImageCredit src={src} />
+        <ImageCredit src={getMediaImageSrc(src)} />
       </div>
     </div>
   );

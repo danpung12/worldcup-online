@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import type { MatchResponse } from "@/lib/room-socket";
-import { getMediaImageSrc, getYouTubeId } from "./media-source";
+import { getVoteImageOptions } from "./media-source";
 
 export function useMatchReveal(nextMatch: MatchResponse | null) {
   const [reveal, setReveal] = useState<{
@@ -33,20 +33,16 @@ export function useMatchReveal(nextMatch: MatchResponse | null) {
 
   useEffect(() => {
     if (!reveal || !nextMatch || nextMatch.id === reveal.match.id) return;
-    // Warm exactly the same image URLs used by MediaPreview while
-    // the confirmed winner is still on screen. A slow image never blocks play.
+    // 승리 연출 중 다음 두 사진을 준비한다. 이미지 로딩은 대진 전환을 막지 않는다.
     for (const item of [nextMatch.item_a, nextMatch.item_b]) {
-      const src = getMediaImageSrc(item.image_url);
-      if (!src) continue;
+      if (!item.image_url) continue;
       const { props } = getImageProps({
-        src,
         alt: "",
-        width: 820,
-        height: 520,
-        unoptimized: !getYouTubeId(item.image_url),
+        ...getVoteImageOptions(item.image_url),
       });
       const image = new window.Image();
       image.decoding = "async";
+      image.sizes = props.sizes ?? "";
       image.srcset = props.srcSet ?? "";
       image.src = props.src;
       void image.decode().catch(() => undefined);
