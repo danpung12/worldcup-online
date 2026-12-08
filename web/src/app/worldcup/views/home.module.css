@@ -326,18 +326,6 @@
   object-fit: cover;
   transition: transform 300ms ease;
 }
-.roundBadge {
-  position: absolute;
-  left: 14px;
-  top: 14px;
-  padding: 5px 10px;
-  border: 1px solid #ffffffb3;
-  border-radius: 7px;
-  background: #fffffff2;
-  color: #435968;
-  font-size: 11px;
-  font-weight: 700;
-}
 .cardBody {
   display: flex;
   flex: 1;
@@ -706,6 +694,12 @@
   }
   .cardMedia {
     aspect-ratio: 2 / 1;
+  }
+  .gunhoCover {
+    object-position: center 22%;
+  }
+  .nayeonCover {
+    object-position: center 10%;
   }
   .cardBody h3 {
     font-size: 18px;
