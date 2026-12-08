@@ -30,7 +30,7 @@ import {
   queryKeys,
   updateWorldcupGame,
   updateWorldcupItem,
-  uploadImageFile,
+  uploadCandidateImage,
   type BackendWorldcupItem,
   type MyWorldcupGame,
 } from "@/lib/worldcup";
@@ -902,7 +902,7 @@ function CandidateEditorCard({
     setErrorMessage(null);
 
     try {
-      const imageUrl = file ? await uploadImageFile(file) : item.image_url;
+      const imageUrl = file ? await uploadCandidateImage(file) : item.image_url;
       await onSave({ image_url: imageUrl, name: name.trim() });
       setName(name.trim());
       setFile(null);
@@ -1069,7 +1069,7 @@ function AddCandidateCard({
 
     try {
       await onAdd({
-        image_url: await uploadImageFile(file),
+        image_url: await uploadCandidateImage(file),
         name: name.trim(),
       });
       setName("");
@@ -1484,7 +1484,7 @@ function CreateWorldcupForm({
               const url =
                 cached?.file === item.file
                   ? cached.url
-                  : await uploadImageFile(item.file);
+                  : await uploadCandidateImage(item.file);
               uploaded.current.set(item.id, { file: item.file, url });
               completed += 1;
               setProgress({

@@ -357,6 +357,7 @@ export function PlayView({
                 fit="cover"
                 eager
                 src={revealedWinner.image_url}
+                voteImage
               />
             </div>
             <div className={ui.revealCaption}>
@@ -424,6 +425,7 @@ function VoteCard({
         onPlay={() => setPlayingItemId(item.id)}
         playControl="corner"
         src={item.image_url}
+        voteImage
       />
       <button
         className={ui.voteTarget}
