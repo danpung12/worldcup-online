@@ -757,6 +757,7 @@
   border-left: 1px solid #e2e9ed;
   padding-left: 16px;
 }
+.resultShell .headerInner,
 .compactHeader .headerInner {
   height: 55px;
 }
