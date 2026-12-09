@@ -61,7 +61,6 @@ type VoteStamp = {
   memberId: number;
   name: string;
   rotate: number;
-  scale: number;
   selectItemId: number;
   x: number;
   y: number;
@@ -473,6 +472,10 @@ export default function WorldcupApp({
       const player = players.find((currentPlayer) => currentPlayer.id === vote.memberId);
 
       setVoteStamps((current) => {
+        // 같은 표의 소켓 알림과 응답이 겹쳐도 먼저 찍힌 도장 자리는 유지한다.
+        if (current.some((stamp) => stamp.memberId === vote.memberId && stamp.selectItemId === vote.selectItemId)) {
+          return current;
+        }
         const stamp = createVoteStamp({
           avatar: player?.avatar ?? getAvatarForName(String(vote.memberId)),
           existingStamps: current,
@@ -677,8 +680,18 @@ export default function WorldcupApp({
       );
       setActiveRoundSize(null);
       setGameNotice(null);
-      setVoteStamps([]);
-      setSelectedItemId(state.vote?.select_item_id ?? null);
+      const restoredChoice = state.vote?.select_item_id;
+      setVoteStamps(restoredRoomMode === "multi" && state.match && restoredChoice != null ? [
+        createVoteStamp({
+          avatar: memberContext.avatar,
+          existingStamps: [],
+          matchId: state.match.id,
+          memberId: memberContext.memberId,
+          name: state.member.nickname,
+          selectItemId: restoredChoice,
+        }),
+      ] : []);
+      setSelectedItemId(restoredChoice ?? null);
 
       if (state.status === "PLAYING" && state.match) {
         setCurrentMatch(state.match);
@@ -842,6 +855,7 @@ export default function WorldcupApp({
     }
 
     const previousSelectedItemId = selectedItemId;
+    const previousStamp = voteStamps.find((stamp) => stamp.memberId === currentMember.memberId);
     const votedMatchId = currentMatchIdRef.current;
 
     pendingVoteItemIdRef.current = selectItemId;
@@ -869,7 +883,10 @@ export default function WorldcupApp({
       setIsVoting(false);
       setSelectedItemId(previousSelectedItemId);
 
-      if (previousSelectedItemId) {
+      if (previousStamp) {
+        // 표 변경이 거절되면 친구들의 새 표를 보존하면서 내 도장만 원래 위치로 복구한다.
+        setVoteStamps((current) => [...current.filter((stamp) => stamp.memberId !== previousStamp.memberId), previousStamp]);
+      } else if (previousSelectedItemId !== null) {
         addVoteStamp({
           memberId: currentMember.memberId,
           selectItemId: previousSelectedItemId,
@@ -1526,14 +1543,12 @@ function createVoteStamp({
   );
   const { x, y } = findVoteStampPosition(seed, sameItemStamps);
   const rotate = (seedToUnit(seed * 31) - 0.5) * 18;
-  const scale = 0.94 + seedToUnit(seed * 47) * 0.12;
 
   return {
     avatar,
     memberId,
     name,
     rotate,
-    scale,
     selectItemId,
     x,
     y,

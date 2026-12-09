@@ -478,19 +478,55 @@
   );
   pointer-events: none;
 }
+.voteTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
 .selectedBadge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #fff;
+  color: #172b36;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.voteStamp {
   position: absolute;
-  right: 16px;
-  top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% -50%;
+  animation: stamp-land 160ms ease-out;
+}
+@keyframes stamp-land {
+  from { transform: translateY(-5px) rotate(-8deg); }
+  to { transform: translateY(0) rotate(0deg); }
+}
+.stampLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border-radius: 20px;
-  padding: 8px 12px;
-  background: #def1fc;
-  color: #205b7d;
+  gap: 4px;
+  max-width: 100px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff;
+  color: #203541;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 650;
+  box-shadow: 0 2px 8px #0004;
+}
+.stampLabel b {
+  flex: none;
+  color: #166388;
 }
 .versus {
   position: absolute;
@@ -586,18 +622,6 @@
   .winnerReveal, .revealLayer {
     animation: none;
   }
-}
-.voteCard .votePreview {
-  transition: filter 100ms ease-out;
-}
-.voteSelected .votePreview {
-  filter: brightness(1.06);
-}
-.voteSelected {
-  border-color: #92c8e3;
-}
-.voteSelected .voteTarget {
-  box-shadow: inset 0 0 0 3px #92c8e3;
 }
 .voteName {
   display: -webkit-box;
@@ -699,7 +723,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .resultEntering { visibility: hidden; animation: none; }
-  .voteCard .votePreview { transition: none; }
+  .voteStamp { animation: none; }
 }
 .resultHeading {
   max-width: 620px;
@@ -1292,10 +1316,8 @@
     line-height: 1.4;
   }
   .selectedBadge {
-    top: 10px;
-    right: 10px;
-    padding: 6px 8px;
-    font-size: 11px;
+    padding: 3px 5px;
+    font-size: 12px;
   }
   .versus {
     width: 34px;

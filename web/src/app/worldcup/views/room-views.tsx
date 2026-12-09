@@ -30,7 +30,6 @@ type VoteStamp = {
   memberId: number;
   name: string;
   rotate: number;
-  scale: number;
   selectItemId: number;
   x: number;
   y: number;
@@ -322,7 +321,9 @@ export function PlayView({
 
       <div className={ui.matchArena}>
         <VoteCard
-          key={match.item_a.id}
+          key={`${match.id}:${match.item_a.id}`}
+          playerCount={players.length}
+          currentMemberId={currentMemberId}
           inert={Boolean(reveal)}
           disabled={voteDisabled || selectedItemId === match.item_a_id}
           item={match.item_a}
@@ -333,7 +334,9 @@ export function PlayView({
           )}
         />
         <VoteCard
-          key={match.item_b.id}
+          key={`${match.id}:${match.item_b.id}`}
+          playerCount={players.length}
+          currentMemberId={currentMemberId}
           inert={Boolean(reveal)}
           disabled={voteDisabled || selectedItemId === match.item_b_id}
           item={match.item_b}
@@ -403,6 +406,8 @@ function WinnerReveal({ reveal, holdWinner }: { reveal: MatchReveal; holdWinner:
 }
 
 function VoteCard({
+  playerCount,
+  currentMemberId,
   disabled,
   inert,
   item,
@@ -410,6 +415,8 @@ function VoteCard({
   selected,
   stamps,
 }: {
+  playerCount: number;
+  currentMemberId: number | null;
   disabled: boolean;
   inert: boolean;
   item: WorldcupItemResponse;
@@ -417,6 +424,8 @@ function VoteCard({
   selected: boolean;
   stamps: VoteStamp[];
 }) {
+  // 대진별로 새 카드를 만들 때 크기를 고정해 참가 인원이나 득표수가 변해도 도장이 흔들리지 않는다.
+  const [avatarSize] = useState(() => playerCount <= 2 ? 60 : playerCount <= 4 ? 48 : 40);
   const [playingItemId, setPlayingItemId] = useState<number | null>(null);
   const isPlaying = playingItemId === item.id;
 
@@ -427,7 +436,7 @@ function VoteCard({
   }
 
   return (
-    <div inert={inert} className={`${ui.voteCard} ${selected ? ui.voteSelected : ""}`}>
+    <div inert={inert} className={ui.voteCard}>
       <MediaPreview
         alt={`${item.name} 후보 이미지`}
         className={`${ui.votePreview} ${isPlaying ? ui.votePlaying : ""}`}
@@ -447,23 +456,17 @@ function VoteCard({
         disabled={disabled}
         onClick={handleSelect}
       >
-        {selected && !isPlaying && (
-          <span className={ui.selectedBadge}>
-            <Check size={15} aria-hidden="true" /> 선택 완료
-          </span>
-        )}
         <span className={ui.voteCaption}>
-          <span className={ui.voteName} title={item.name}>
-            {item.name}
+          <span className={ui.voteTitle}>
+            <span className={ui.voteName} title={item.name}>{item.name}</span>
+            {selected && (
+              <span className={ui.selectedBadge}><Check size={14} aria-hidden="true" /> 내 선택</span>
+            )}
           </span>
-          {isPlaying && (
-            <span className={ui.videoVoteHint}>
-              {selected ? "선택 완료" : "이 후보 선택"}
-            </span>
-          )}
+          {isPlaying && !selected && <span className={ui.videoVoteHint}>이 후보 선택</span>}
         </span>
       </button>
-      <VoteStampLayer stamps={stamps} />
+      <VoteStampLayer stamps={stamps} avatarSize={avatarSize} currentMemberId={currentMemberId} />
     </div>
   );
 }
@@ -859,7 +862,11 @@ function formatChatTime(value: string) {
   });
 }
 
-function VoteStampLayer({ stamps }: { stamps: VoteStamp[] }) {
+function VoteStampLayer({ stamps, avatarSize, currentMemberId }: {
+  stamps: VoteStamp[];
+  avatarSize: number;
+  currentMemberId: number | null;
+}) {
   if (stamps.length === 0) {
     return null;
   }
@@ -869,25 +876,26 @@ function VoteStampLayer({ stamps }: { stamps: VoteStamp[] }) {
       {stamps.map((stamp) => (
         <div
           key={stamp.memberId}
-          className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+          className={ui.voteStamp}
           style={{
             left: `${stamp.x}%`,
             top: `${stamp.y}%`,
-            transform: `translate(-50%, -50%) rotate(${stamp.rotate}deg) scale(${stamp.scale})`,
+            rotate: `${stamp.rotate}deg`,
           }}
         >
           <div className="rounded-full border-[3px] border-[#27729b] bg-white p-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
             <Image
               alt={`${stamp.name} 투표 도장`}
-              className="size-12 rounded-full"
-              height={48}
+              className="block rounded-full"
+              height={avatarSize}
               src={stamp.avatar}
               unoptimized
-              width={48}
+              width={avatarSize}
             />
           </div>
-          <span className="mt-1 max-w-[82px] truncate rounded-full bg-[#dceef7] px-2 py-0.5 text-[11px] font-semibold tracking-[-0.12px] text-[#245a7a] shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
-            {stamp.name}
+          <span className={ui.stampLabel}>
+            {stamp.memberId === currentMemberId && <b>나</b>}
+            <span className="truncate">{stamp.name}</span>
           </span>
         </div>
       ))}
