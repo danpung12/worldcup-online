@@ -373,7 +373,7 @@ function CommentSection({
             </div>
           </div>
           <button
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dceef7] text-[15px] font-semibold tracking-[-0.224px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:ml-auto md:w-[132px]"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#dceef7] text-[15px] font-semibold tracking-[-0.224px] text-[#245a7a] active:scale-95 disabled:bg-[#afcfe0] md:ml-auto md:w-[132px]"
             type="submit"
             disabled={createMutation.isPending}
           >
@@ -459,7 +459,7 @@ function CommentRow({
         </div>
         {canDelete && (
           <button
-            className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#63727c] active:scale-95 disabled:opacity-50"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f1f6f9] text-[#63727c] active:scale-95 disabled:opacity-50"
             type="button"
             aria-label="댓글 삭제"
             disabled={isDeleting}

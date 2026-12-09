@@ -1400,7 +1400,7 @@ function SoloStartModal({
           </h2>
         </div>
         <button
-          className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f1f6f9] text-[#425563] active:scale-95 disabled:opacity-50"
           type="button"
           aria-label="혼자 시작 닫기"
           disabled={isStarting}
@@ -1440,7 +1440,7 @@ function SoloStartModal({
       )}
 
       <button
-        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-(--pickon-action) text-[17px] tracking-[-0.374px] text-white enabled:hover:bg-(--pickon-action-hover) active:scale-95 disabled:opacity-55 md:h-14"
+        className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-(--pickon-action) text-[17px] tracking-[-0.374px] text-white enabled:hover:bg-(--pickon-action-hover) active:scale-95 disabled:opacity-55 md:h-14"
         type="button"
         disabled={!authLoaded || isStarting}
         onClick={() => onStart(selectedRoundSize)}
@@ -1701,7 +1701,7 @@ function LegalModal({
           </div>
           <button
             aria-label="닫기"
-            className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f1f6f9] text-[#425563] active:scale-95"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f1f6f9] text-[#425563] active:scale-95"
             type="button"
             onClick={onClose}
           >
@@ -1728,7 +1728,7 @@ function LegalModal({
 
         <div className="border-t border-[#edf1f4] px-5 py-4 md:px-7">
           <button
-            className="h-11 w-full rounded-xl bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95"
+            className="h-11 w-full rounded-full bg-[#dceef7] text-[17px] tracking-[-0.374px] text-[#245a7a] active:scale-95"
             type="button"
             onClick={onClose}
           >
