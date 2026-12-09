@@ -86,3 +86,21 @@ button:disabled {
     @apply inline-grid size-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50;
   }
 }
+
+/* 공통 버튼은 기존 색상과 크기를 유지하면서 클릭 상태를 표시한다. */
+@layer components {
+  :is(.btn-primary, .btn-secondary, .icon-button):enabled:active {
+    transform: translateY(1px);
+  }
+
+  :is(.btn-primary, .btn-secondary, .icon-button):focus-visible {
+    outline: 2px solid var(--pickon-action);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.btn-primary, .btn-secondary, .icon-button):enabled:active {
+      transform: none;
+    }
+  }
+}

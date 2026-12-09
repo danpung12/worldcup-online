@@ -528,10 +528,10 @@
   .gameCard:hover .thumbnail {
     transform: scale(1.025);
   }
-  .soloButton:hover {
+  .soloButton:hover:not(:disabled) {
     background: #edf2f5;
   }
-  .joinButton:hover {
+  .joinButton:hover:not(:disabled) {
     background: #cbe4f1;
   }
   .rankingButton:hover {
@@ -540,9 +540,28 @@
   }
 }
 
-.soloButton:active,
-.joinButton:active {
+.soloButton:enabled:active,
+.joinButton:enabled:active {
   transform: translateY(1px);
+}
+
+@media (pointer: coarse) {
+  .clearSearch {
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .soloButton,
+  .joinButton {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soloButton:enabled:active,
+  .joinButton:enabled:active {
+    transform: none;
+  }
 }
 
 @media (max-width: 1023px) {

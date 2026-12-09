@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/store/auth-store";
 import { useWorldcupStore } from "@/store/worldcup-store";
 import {
@@ -47,8 +47,14 @@ export function HomeView({
   onStart: (id: number) => void;
 }) {
   const [returnTo] = useState(() => useWorldcupStore.getState().catalogReturn);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState(returnTo?.query ?? "");
   const [sortMode, setSortMode] = useState<HomeSortMode>(returnTo?.sort ?? "popular");
+  // 검색어를 지운 뒤에도 바로 새 검색어를 입력할 수 있게 한다.
+  function clearSearch() {
+    setSearchQuery("");
+    searchInputRef.current?.focus();
+  }
   useEffect(() => {
     if (!returnTo || isLoading || useWorldcupStore.getState().catalogReturn !== returnTo) return;
     const frame = requestAnimationFrame(() => {
@@ -117,6 +123,7 @@ export function HomeView({
           <div className={styles.searchBox} role="search">
             <Search size={19} aria-hidden="true" />
             <input
+              ref={searchInputRef}
               aria-label="월드컵 검색"
               type="search"
               placeholder="월드컵 검색"
@@ -128,7 +135,7 @@ export function HomeView({
                 type="button"
                 className={styles.clearSearch}
                 aria-label="검색어 지우기"
-                onClick={() => setSearchQuery("")}
+                onClick={clearSearch}
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -212,7 +219,7 @@ export function HomeView({
                 <button
                   className={styles.emptyReset}
                   type="button"
-                  onClick={() => setSearchQuery("")}
+                  onClick={clearSearch}
                 >
                   전체 월드컵 보기 <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -268,9 +275,7 @@ function GameCard({
       </div>
       <div className={styles.cardBody}>
         <h3 id={`home-game-${game.id}`} title={game.title}>
-          {canNavigate ? (
-            <Link href={rankingHref} prefetch={false} onNavigate={onOpenRanking}>{game.title}</Link>
-          ) : game.title}
+          {game.title}
         </h3>
         <p className={styles.cardDescription}>{game.description}</p>
         <div className={styles.cardMeta}>

@@ -255,6 +255,8 @@ function CommentSection({
     data: savedComments = [],
     isError,
     isLoading,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.comments(gameId),
     queryFn: () => fetchWorldcupComments(gameId),
@@ -403,6 +405,11 @@ function CommentSection({
         {isError && (
           <div className="px-4 py-8 text-center text-[14px] leading-[1.43] tracking-[-0.224px] text-[#63727c]">
             댓글을 불러오지 못했습니다.
+            <div>
+              <button className="btn-secondary mt-3" type="button" disabled={isFetching} onClick={() => void refetch()}>
+                {isFetching ? "불러오는 중" : "다시 불러오기"}
+              </button>
+            </div>
           </div>
         )}
         {!isLoading && !isError && commentCount === 0 && (
@@ -439,6 +446,8 @@ function CommentRow({
   pending?: boolean;
   onDelete?: () => void;
 }) {
+  // 삭제 요청은 사용자가 한 번 더 확인한 뒤에만 보낸다.
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const canDelete = Boolean(authUser?.id && comment.user_id === authUser.id);
 
   return (
@@ -457,17 +466,22 @@ function CommentRow({
             {comment.content}
           </p>
         </div>
-        {canDelete && (
+        {canDelete && (confirmDelete ? (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2" role="group" aria-label="댓글 삭제 확인">
+            <button type="button" className="btn-secondary min-h-11" disabled={isDeleting} onClick={() => setConfirmDelete(false)}>취소</button>
+            <button type="button" className="btn-secondary min-h-11 text-[#b42318]" disabled={isDeleting} onClick={() => { setConfirmDelete(false); onDelete?.(); }}>삭제</button>
+          </div>
+        ) : (
           <button
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f1f6f9] text-[#63727c] active:scale-95 disabled:opacity-50"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#f1f6f9] text-[#63727c] enabled:hover:bg-[#e2e9ed] enabled:active:scale-95 motion-reduce:active:scale-100 disabled:opacity-50 md:size-9"
             type="button"
             aria-label="댓글 삭제"
             disabled={isDeleting}
-            onClick={onDelete}
+            onClick={() => setConfirmDelete(true)}
           >
             <Trash2 className="size-4" />
           </button>
-        )}
+        ))}
       </div>
     </article>
   );

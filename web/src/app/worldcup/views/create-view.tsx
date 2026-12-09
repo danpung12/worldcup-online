@@ -196,6 +196,8 @@ export function CreateView({
     data: myGames = [],
     isError,
     isLoading,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.myGames,
     queryFn: fetchMyWorldcupGames,
@@ -285,6 +287,7 @@ export function CreateView({
         {isError && (
           <div className="rounded-[18px] border border-[#ffd4a3] bg-[#fff8ef] px-4 py-4 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#8a4b00]">
             내 월드컵 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.
+            <button className="btn-secondary mt-3 block" type="button" disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "불러오는 중" : "다시 불러오기"}</button>
           </div>
         )}
 
@@ -539,6 +542,8 @@ function WorldcupDetailEditor({
     data: game,
     isError,
     isLoading,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.gameDetail(gameId),
     queryFn: () => fetchWorldcupGameDetail(gameId),
@@ -784,6 +789,7 @@ function WorldcupDetailEditor({
         {isError && (
           <div className="rounded-[18px] border border-[#ffd4a3] bg-[#fff8ef] px-4 py-4 text-[14px] leading-[1.43] tracking-[-0.224px] text-[#8a4b00]">
             상세 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.
+            <button className="btn-secondary mt-3 block" type="button" disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "불러오는 중" : "다시 불러오기"}</button>
           </div>
         )}
 
