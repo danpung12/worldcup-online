@@ -386,6 +386,8 @@ export default function WorldcupApp({
   const [soloSetupGameId, setSoloSetupGameId] = useState<number | null>(null);
   const [soloSetupError, setSoloSetupError] = useState<string | null>(null);
   const [openLegalDocument, setOpenLegalDocument] = useState<LegalDocumentKey | null>(null);
+  const [showLeaveConfirmation, setShowLeaveConfirmation] = useState(false);
+  const [manualShareUrl, setManualShareUrl] = useState<string | null>(null);
   const [shareToastMessage, setShareToastMessage] = useState<string | null>(null);
   const appliedTransitionsRef = useRef(new Set<string>());
   const tieDecisionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -904,6 +906,15 @@ export default function WorldcupApp({
     }
   }
 
+  // 진행 중인 게임에서 헤더를 잘못 눌러도 게임 상태를 유지한다.
+  function requestBackToHome() {
+    if (activeView === "play" || activeView === "lobby") {
+      setShowLeaveConfirmation(true);
+      return;
+    }
+    handleBackToHome();
+  }
+
   function handleBackToHome() {
     clearReveal();
     appliedTransitionsRef.current.clear();
@@ -1119,19 +1130,24 @@ export default function WorldcupApp({
 
   // 대기실은 방 초대 주소를, 랭킹은 현재 월드컵의 랭킹 주소를 공유한다.
   async function handleShareLink() {
+    let shareUrl: string | null = null;
     try {
       if (activeView === "lobby" && !inviteCode) {
         setShareToastMessage("초대할 방을 찾을 수 없습니다");
       } else if (activeView === "ranking") {
-        await copyTextToClipboard(new URL(window.location.pathname, window.location.origin).href);
+        shareUrl = new URL(window.location.pathname, window.location.origin).href;
+        await copyTextToClipboard(shareUrl);
         setShareToastMessage("랭킹 링크를 복사했어요");
       } else {
         const path = inviteCode ? `/room/${encodeURIComponent(inviteCode)}` : "/";
-        await copyTextToClipboard(new URL(path, window.location.origin).href);
+        shareUrl = new URL(path, window.location.origin).href;
+        await copyTextToClipboard(shareUrl);
         setShareToastMessage(inviteCode ? "초대 링크를 복사했습니다" : "링크가 복사되었습니다");
       }
     } catch {
       setShareToastMessage("링크 복사에 실패했습니다");
+      // 클립보드 권한이 차단되어도 주소를 직접 복사할 수 있도록 표시한다.
+      if (shareUrl) setManualShareUrl(shareUrl);
     }
 
     if (shareToastTimerRef.current) {
@@ -1196,10 +1212,10 @@ export default function WorldcupApp({
       >
         <HomeHeader
           authUser={authUser}
-          onBack={activeView === "home" ? undefined : handleBackToHome}
+          onBack={activeView === "home" ? undefined : requestBackToHome}
           title={titleByView[visibleView]}
           compact={visibleView === "play" || visibleView === "lobby"}
-          onHome={handleBackToHome}
+          onHome={requestBackToHome}
           onCreate={handleCreateClick}
           onLogin={handleLogin}
           onLogout={handleLogout}
@@ -1329,9 +1345,49 @@ export default function WorldcupApp({
           />
         )}
 
+        {showLeaveConfirmation && (
+          <UxDialog title="게임을 나갈까요?" onClose={() => setShowLeaveConfirmation(false)}>
+            <p className="text-sm text-[#63727c]">홈 화면으로 이동합니다. 계속하기를 선택하면 현재 게임으로 돌아갑니다.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button autoFocus type="button" className="btn-secondary" onClick={() => setShowLeaveConfirmation(false)}>계속하기</button>
+              <button type="button" className="btn-primary" onClick={() => { setShowLeaveConfirmation(false); handleBackToHome(); }}>나가기</button>
+            </div>
+          </UxDialog>
+        )}
+        {manualShareUrl && (
+          <UxDialog title="링크 직접 복사" onClose={() => setManualShareUrl(null)}>
+            <p className="mb-3 text-sm text-[#63727c]">아래 주소를 선택해 복사해주세요.</p>
+            <input autoFocus readOnly value={manualShareUrl} aria-label="공유할 주소" onFocus={(event) => event.target.select()} className="w-full rounded-lg border border-[#dce5eb] px-3 py-3 text-sm focus-visible:ring-2 focus-visible:ring-[#27729b]" />
+            <div className="mt-4 flex justify-end">
+              <button type="button" className="btn-secondary" onClick={() => setManualShareUrl(null)}>닫기</button>
+            </div>
+          </UxDialog>
+        )}
         {shareToastMessage && <AppToast message={shareToastMessage} />}
       </div>
     </main>
+  );
+}
+
+function UxDialog({ title, onClose, children }: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog ref={dialogRef} aria-label={title}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-[400px] rounded-[18px] border border-[#e2e9ed] bg-white p-5 backdrop:bg-black/38">
+      <h2 className="mb-3 text-xl font-semibold text-[#25343e]">{title}</h2>
+      {children}
+    </dialog>
   );
 }
 
