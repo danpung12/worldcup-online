@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 import {
   BarChart3,
@@ -243,11 +243,7 @@ function CommentSection({
   gameId: number;
 }) {
   const queryClient = useQueryClient();
-  const defaultNickname = useMemo(
-    () => authUser?.nickname ?? "익명",
-    [authUser?.nickname],
-  );
-  const [nickname, setNickname] = useState(defaultNickname);
+  const [nickname, setNickname] = useState(authUser?.nickname ?? "");
   const [content, setContent] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -316,13 +312,15 @@ function CommentSection({
     event.preventDefault();
     if (createMutation.isPending) return;
 
-    if (!nickname.trim() || !content.trim()) {
-      setErrorMessage("닉네임과 댓글을 입력해주세요.");
+    // 비로그인 사용자가 닉네임을 생략하면 익명으로 등록한다.
+    const submittedNickname = nickname.trim() || (authUser ? "" : "익명");
+    if (!submittedNickname || !content.trim()) {
+      setErrorMessage(authUser ? "닉네임과 댓글을 입력해주세요." : "댓글을 입력해주세요.");
       return;
     }
 
     setErrorMessage(null);
-    createMutation.mutate({ content: content.trim(), nickname: nickname.trim() });
+    createMutation.mutate({ content: content.trim(), nickname: submittedNickname });
   };
 
   return (
