@@ -217,7 +217,7 @@ export function LobbyView({
             </div>
           ) : (
             <button
-              className="h-12 rounded-xl bg-[#e8e8ed] text-[16px] tracking-[-0.374px] text-[#63727c]"
+              className="h-12 rounded-full bg-[#e8e8ed] text-[16px] tracking-[-0.374px] text-[#63727c]"
               type="button"
               disabled
             >
@@ -838,7 +838,7 @@ function ChatPanel({
         />
         <button
           aria-label="채팅 보내기"
-          className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#dceef7] text-[#245a7a] active:scale-95 disabled:bg-[#dce5eb] disabled:text-[#63727c] md:size-12"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-[#dceef7] text-[#245a7a] active:scale-95 disabled:bg-[#dce5eb] disabled:text-[#63727c] md:size-12"
           type="submit"
           disabled={message.trim().length === 0}
         >

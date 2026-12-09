@@ -986,7 +986,7 @@ function CandidateEditorCard({
           onChange={(event) => setName(event.target.value)}
         />
         <button
-          className="grid size-10 place-items-center rounded-xl bg-[#f7fafc] text-[#b42318] active:scale-95 disabled:text-[#c7c7cc]"
+          className="grid size-10 place-items-center rounded-full bg-[#f7fafc] text-[#b42318] active:scale-95 disabled:text-[#c7c7cc]"
           type="button"
           aria-label="후보 삭제"
           disabled={!canDelete || isDeleting || isSaving}
@@ -1712,7 +1712,7 @@ function CreateWorldcupForm({
                       }
                     />
                     <button
-                      className="grid size-8 place-items-center rounded-xl text-[#b42318] disabled:text-[#c7c7cc]"
+                      className="grid size-8 place-items-center rounded-full text-[#b42318] disabled:text-[#c7c7cc]"
                       type="button"
                       aria-label="후보 삭제"
                       disabled={items.length <= 2}
