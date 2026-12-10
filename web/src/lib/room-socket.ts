@@ -245,6 +245,33 @@ export function onSocketException(callback: (error: unknown) => void) {
   };
 }
 
+// 서버가 소켓에 방 정보(roomCode, memberId)가 없을 때 보내는 예외 메시지.
+export const ROOM_SESSION_LOST = "ROOM_SESSION_LOST";
+
+// 투표 전 소켓이 서버와 연결돼 있는지 확인한다.
+export function isRoomSocketConnected() {
+  return getRoomSocket().connected;
+}
+
+// 연결 끊김과 재연결을 구독한다.
+// recovered는 서버 connectionStateRecovery가 이전 세션(방, client.data)을 복원했는지 여부다.
+export function onSocketConnectionChange(handlers: {
+  onConnect: (recovered: boolean) => void;
+  onDisconnect: () => void;
+}) {
+  const activeSocket = getRoomSocket();
+  const handleConnect = () => handlers.onConnect(activeSocket.recovered);
+  const handleDisconnect = () => handlers.onDisconnect();
+
+  activeSocket.on("connect", handleConnect);
+  activeSocket.on("disconnect", handleDisconnect);
+
+  return () => {
+    activeSocket.off("connect", handleConnect);
+    activeSocket.off("disconnect", handleDisconnect);
+  };
+}
+
 export type {
   ChatResponse,
   GameUpdateResponse,
