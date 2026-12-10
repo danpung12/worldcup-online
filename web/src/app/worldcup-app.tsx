@@ -15,10 +15,13 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createRoom,
+  isRoomSocketConnected,
   joinRoom,
   onGameUpdate,
   onRoomUpdate,
+  onSocketConnectionChange,
   onSocketException,
+  ROOM_SESSION_LOST,
   roomState,
   startGame,
   vote,
@@ -395,6 +398,8 @@ export default function WorldcupApp({
   const currentMatchIdRef = useRef<number | null>(null);
   const settledMatchIdRef = useRef<number | null>(null);
   const pendingVoteItemIdRef = useRef<number | null>(null);
+  const wasSocketDisconnectedRef = useRef(false);
+  const isResyncingRoomRef = useRef(false);
   const confirmedVotesRef = useRef<{
     matchId: number;
     choices: Map<number, number>;
@@ -789,11 +794,70 @@ export default function WorldcupApp({
     };
   }, [applyRoomState, initialRoomCode, restoreAttempt, setView, skipRoomRestore]);
 
+  // 재연결된 새 소켓은 서버에 방 정보가 없으므로 roomState로 다시 등록하고 화면을 맞춘다.
+  const resyncRoomState = useCallback(async () => {
+    if (!currentMember || !roomCode || isResyncingRoomRef.current) {
+      return;
+    }
+
+    const requestedRoomCode = roomCode;
+    isResyncingRoomRef.current = true;
+    setGameNotice(RECONNECTING_NOTICE);
+
+    try {
+      const state = await roomState({
+        memberId: currentMember.memberId,
+        roomCode: requestedRoomCode,
+      });
+      // 응답을 기다리는 동안 방을 나갔다면 이전 방 상태로 되돌리지 않는다.
+      if (useWorldcupStore.getState().roomCode !== requestedRoomCode) return;
+      applyRoomState(state);
+    } catch {
+      setGameNotice("연결을 복구하지 못했어요. 새로고침해주세요.");
+    } finally {
+      isResyncingRoomRef.current = false;
+    }
+  }, [applyRoomState, currentMember, roomCode]);
+
+  // 방에 있는 동안 소켓이 끊겼다가 다시 연결되면 방 정보를 복구한다.
+  useEffect(() => {
+    if (!currentMember || !roomCode) {
+      return;
+    }
+
+    return onSocketConnectionChange({
+      onDisconnect: () => {
+        wasSocketDisconnectedRef.current = true;
+        setGameNotice(RECONNECTING_NOTICE);
+      },
+      onConnect: (recovered) => {
+        if (!wasSocketDisconnectedRef.current) return;
+        wasSocketDisconnectedRef.current = false;
+
+        // 서버가 이전 세션을 복원했으면 놓친 이벤트도 다시 오므로 재등록하지 않는다.
+        if (recovered) {
+          setGameNotice((notice) => (notice === RECONNECTING_NOTICE ? null : notice));
+          return;
+        }
+
+        void resyncRoomState();
+      },
+    });
+  }, [currentMember, roomCode, resyncRoomState]);
+
   useEffect(() => {
     const offGameUpdate = onGameUpdate((update) => {
       applyGameUpdate(update);
     });
     const offSocketException = onSocketException((error) => {
+      // 서버가 소켓의 방 정보를 잃었다고 알리면 응답 대기 시간 없이 바로 재등록한다.
+      if (readSocketError(error) === ROOM_SESSION_LOST) {
+        setIsStarting(false);
+        setIsVoting(false);
+        void resyncRoomState();
+        return;
+      }
+
       setSoloSetupError(readSocketError(error));
       setIsStarting(false);
       setIsVoting(false);
@@ -804,7 +868,7 @@ export default function WorldcupApp({
       offGameUpdate();
       offSocketException();
     };
-  }, [applyGameUpdate]);
+  }, [applyGameUpdate, resyncRoomState]);
 
   useEffect(() => {
     if (!currentMember) {
@@ -846,6 +910,12 @@ export default function WorldcupApp({
       selectedItemId === selectItemId ||
       pendingVoteItemIdRef.current !== null
     ) {
+      return;
+    }
+
+    // 끊긴 동안 보낸 투표는 버퍼에 쌓였다가 방 재등록보다 먼저 도착하므로 막는다.
+    if (!isRoomSocketConnected() || isResyncingRoomRef.current) {
+      setGameNotice(RECONNECTING_NOTICE);
       return;
     }
 
@@ -1561,6 +1631,8 @@ function mapRoomMembers(
 function isMatchResponse(update: GameUpdateResponse): update is MatchResponse {
   return "item_a" in update && "item_b" in update;
 }
+
+const RECONNECTING_NOTICE = "연결을 다시 맞추는 중이에요. 잠시 후 다시 선택해주세요.";
 
 function readSocketError(error: unknown) {
   if (typeof error === "string") {
