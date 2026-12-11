@@ -5,6 +5,7 @@ import Image from "next/image";
 import {
   ArrowDown,
   Check,
+  Copy,
   Crown,
   MessageCircle,
   Play,
@@ -62,6 +63,7 @@ export function LobbyView({
   currentMemberId,
   game,
   gameLoadFailed,
+  inviteCode,
   onRetryGame,
   isCurrentHost,
   isStarting,
@@ -74,6 +76,7 @@ export function LobbyView({
   currentMemberId: number | null;
   game?: WorldcupGame;
   gameLoadFailed: boolean;
+  inviteCode?: string | null;
   onRetryGame: () => void;
   isCurrentHost: boolean;
   isStarting: boolean;
@@ -117,6 +120,17 @@ export function LobbyView({
           <p className="mt-2 px-1 text-[13px] leading-[1.4] tracking-[-0.12px] text-[#b42318]">
             {notice}
           </p>
+        )}
+        {inviteCode && (
+          <div className={ui.lobbyInvite}>
+            <p>
+              <span>초대 코드</span>
+              <strong>{inviteCode}</strong>
+            </p>
+            <button className={ui.secondary} type="button" onClick={onInvite}>
+              <Copy className="size-4" aria-hidden="true" /> 링크 복사
+            </button>
+          </div>
         )}
       </div>
 
@@ -181,9 +195,37 @@ export function LobbyView({
       </section>
 
       <div className={ui.lobbyActions}>
+        {/* PC 전용: 라운드를 버튼으로 고른다. 모바일은 아래 시작 버튼 옆 선택 상자를 쓴다 */}
+        <div className={ui.roundPicker}>
+          <p className={ui.roundPickerLabel}>
+            {isCurrentHost ? "시작 라운드" : "게임 시작"}
+          </p>
+          {isCurrentHost ? (
+            roundSizeOptions.length > 1 ? (
+              <div className={ui.roundOptions} role="radiogroup" aria-label="시작 라운드">
+                {roundSizeOptions.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={size === activeRoundSize}
+                    disabled={isStarting}
+                    onClick={() => setSelectedRoundSize(size)}
+                  >
+                    {size}강
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className={ui.roundPickerHint}>{activeRoundLabel}으로 시작해요</p>
+            )
+          ) : (
+            <p className={ui.roundPickerHint}>방장이 라운드를 고르고 시작해요</p>
+          )}
+        </div>
         <div>
           <button
-            className={ui.secondary}
+            className={`${ui.secondary} ${ui.lobbyInviteButton}`}
             type="button"
             onClick={onInvite}
           >

@@ -1323,6 +1323,7 @@ export default function WorldcupApp({
             currentMemberId={currentMember?.memberId ?? null}
             game={selectedGame}
             gameLoadFailed={!activeSelectedGameId || detail.isError}
+            inviteCode={inviteCode}
             onRetryGame={() => {
               if (activeSelectedGameId) void detail.refetch();
               else setRestoreAttempt((attempt) => attempt + 1);
