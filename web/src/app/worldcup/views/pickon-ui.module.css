@@ -1132,6 +1132,67 @@
     padding-block: 10px;
   }
 }
+/* PC 대기실: 왼쪽은 채팅이 세로 전체를 쓰고, 오른쪽 칸에 방 제목, 참가자, 친구 초대와 시작 설정을 모은다. */
+@media (min-width: 768px) {
+  .lobby {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-bottom: 28px;
+    align-items: stretch;
+  }
+  .lobbyChat {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .lobbyIntro,
+  .participants,
+  .lobbyActions {
+    grid-column: 2;
+  }
+  .lobbyChatPanel {
+    height: 100%;
+    min-height: 420px;
+  }
+  .participantGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+  }
+  .participant {
+    width: 100%;
+  }
+  .lobbyActions {
+    position: static;
+    z-index: auto;
+    border: 1px solid #e2e9ed;
+    border-radius: 16px;
+    background: #fff;
+    backdrop-filter: none;
+    padding: 16px;
+  }
+  .lobbyActions > div {
+    flex-direction: column-reverse;
+    gap: 10px;
+    max-width: none;
+    margin: 0;
+  }
+  .lobbyActions > div > button {
+    width: 100%;
+    min-width: 0;
+  }
+  .lobbyStart select,
+  .lobbyStart > span {
+    padding-inline: 16px 10px;
+  }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .lobby {
+    /* 아래 고정 버튼 바가 없으므로 헤더(56px)와 바깥 여백(32px)만 뺀다. */
+    height: calc(100dvh - 56px - 32px);
+  }
+  .lobbyChatPanel {
+    min-height: 0;
+  }
+}
 @media (max-width: 767px) {
   .page {
     padding-bottom: 40px;
