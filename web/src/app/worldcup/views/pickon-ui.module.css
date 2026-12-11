@@ -1132,11 +1132,17 @@
     padding-block: 10px;
   }
 }
-/* PC 대기실: 왼쪽은 채팅이 세로 전체를 쓰고, 오른쪽 칸에 방 제목, 참가자, 친구 초대와 시작 설정을 모은다. */
+/* PC 대기실: 왼쪽은 채팅이 세로 전체를 쓰고, 오른쪽 칸에 방 정보(제목·초대 코드), 참가자, 시작 설정을 모은다.
+   초대 코드 줄과 라운드 버튼은 PC에서만 보이고, 모바일은 아래 버튼 줄(친구 초대·라운드 선택 상자·시작하기)을 그대로 쓴다. */
+.lobbyInvite,
+.lobbyActions .roundPicker {
+  display: none;
+}
 @media (min-width: 768px) {
   .lobby {
     grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    /* 오른쪽 칸 내용이 화면보다 길면 참가자 카드가 잘리지 않고 늘어난다 */
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
     padding-bottom: 28px;
     align-items: stretch;
   }
@@ -1149,9 +1155,45 @@
   .lobbyActions {
     grid-column: 2;
   }
+  .lobbyIntro h1 {
+    font-size: 26px;
+    letter-spacing: -0.8px;
+  }
   .lobbyChatPanel {
     height: 100%;
     min-height: 420px;
+  }
+  .lobbyInvite {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #edf1f4;
+  }
+  .lobbyInvite p {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .lobbyInvite span {
+    font-size: 12px;
+    color: #63727c;
+  }
+  .lobbyInvite strong {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    line-height: 1.2;
+    color: #1d2b34;
+    font-variant-numeric: tabular-nums;
+  }
+  .lobbyInvite button {
+    flex-shrink: 0;
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13px;
   }
   .participantGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1167,10 +1209,53 @@
     border-radius: 16px;
     background: #fff;
     backdrop-filter: none;
-    padding: 16px;
+    padding: 18px 20px 20px;
+  }
+  .lobbyActions .roundPicker {
+    display: block;
+    max-width: none;
+    margin: 0 0 14px;
+  }
+  .roundPickerLabel {
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .roundPickerHint {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #63727c;
+  }
+  .roundOptions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .roundOptions button {
+    height: 40px;
+    border: 1px solid #dce5eb;
+    border-radius: 12px;
+    background: #fff;
+    color: #25343e;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .roundOptions button:hover:not(:disabled) {
+    background: #f3f7f9;
+  }
+  .roundOptions button[aria-checked="true"] {
+    border-color: #27729b;
+    background: #dceef7;
+    color: #245a7a;
+  }
+  .roundOptions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
   }
   .lobbyActions > div {
-    flex-direction: column-reverse;
+    flex-direction: column;
     gap: 10px;
     max-width: none;
     margin: 0;
@@ -1179,9 +1264,22 @@
     width: 100%;
     min-width: 0;
   }
+  .lobbyActions .lobbyInviteButton {
+    display: none;
+  }
+  .lobbyStart {
+    border: 0;
+    background: transparent;
+  }
   .lobbyStart select,
   .lobbyStart > span {
-    padding-inline: 16px 10px;
+    display: none;
+  }
+  .lobbyStart button {
+    min-height: 48px;
+    border-left: 0;
+    border-radius: 999px;
+    font-size: 15px;
   }
 }
 @media (min-width: 768px) and (min-height: 600px) {
@@ -1191,6 +1289,30 @@
   }
   .lobbyChatPanel {
     min-height: 0;
+  }
+}
+@media (min-width: 768px) and (max-height: 760px) {
+  /* 노트북처럼 낮은 화면에서는 오른쪽 칸 여백을 줄여 한 화면에 들어오게 한다 */
+  .lobby {
+    gap: 10px;
+  }
+  .lobbyIntro,
+  .participants {
+    padding: 14px 20px;
+  }
+  .lobbyInvite {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  .participantGrid {
+    margin-top: 10px;
+    row-gap: 10px;
+  }
+  .lobbyActions {
+    padding: 14px 20px 16px;
+  }
+  .roundOptions {
+    margin-top: 8px;
   }
 }
 @media (max-width: 767px) {
