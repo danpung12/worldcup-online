@@ -368,7 +368,7 @@ export default function WorldcupApp({
   const [joiningId, setJoiningId] = useState<number | null>(null);
   const joiningRoom = useRef(false);
   const startingSolo = useRef(false);
-  const [roomGame, setRoomGame] = useState<{ code: string; id?: number } | null>(null);
+  const roomGameId = useWorldcupStore((state) => state.roomGameId);
   const [isVoting, setIsVoting] = useState(false);
   const [isRestoringRoom, setIsRestoringRoom] = useState(
     Boolean(initialRoomCode && !skipRoomRestore),
@@ -405,9 +405,9 @@ export default function WorldcupApp({
     choices: Map<number, number>;
   } | null>(null);
   const inviteCode = activeView === "lobby" ? roomCode ?? initialRoomCode : null;
-  // 초대·복구 화면에서는 방 응답으로 확인한 게임만 조회한다.
+  // 페이지 이동 후에도 같은 방의 생성·입장·복구 응답에서 확인한 ID만 사용한다.
   const activeSelectedGameId = initialRoomCode
-    ? (roomGame?.code === initialRoomCode ? roomGame.id : undefined)
+    ? (roomCode === initialRoomCode ? roomGameId : undefined)
     : initialGameId ?? selectedGameId;
   const catalogGame = !isGamesPlaceholder && games?.find((game) => game.id === activeSelectedGameId);
   const needsGame = activeView === "lobby" || (activeView === "play" && activeRoundSize === null);
@@ -674,16 +674,10 @@ export default function WorldcupApp({
       pendingVoteItemIdRef.current = null;
       setRoomMode(restoredRoomMode);
       setCurrentMember(memberContext);
-      setPlayers(
-        mapRoomMembers(state.room.member, memberContext.memberId, memberContext.avatar),
-      );
-      setRoomGame({ code: state.room.room_code, id: state.room.game_id });
-      if (state.room.game_id) {
-        selectGame(state.room.game_id, "lobby");
-      }
       enterLobby(
         state.room.room_code,
         mapRoomMembers(state.room.member, memberContext.memberId, memberContext.avatar),
+        state.room.game_id,
       );
       setActiveRoundSize(null);
       setGameNotice(null);
@@ -724,8 +718,6 @@ export default function WorldcupApp({
       clearReveal,
       enterLobby,
       resetTieBreaker,
-      selectGame,
-      setPlayers,
       setView,
     ],
   );
@@ -1034,11 +1026,8 @@ export default function WorldcupApp({
       const nextRoomCode = result.roomCode ?? result.room.room_code;
 
       setCurrentMember(memberContext);
-      setRoomGame({ code: nextRoomCode, id: result.room.game_id });
-      if (result.room.game_id) selectGame(result.room.game_id, "lobby");
       setStoredRoomMember(nextRoomCode, memberContext);
       setStoredRoomMode(nextRoomCode, "multi");
-      router.replace(`/room/${nextRoomCode}?fresh=1`);
       enterLobby(
         nextRoomCode,
         mapRoomMembers(
@@ -1046,7 +1035,9 @@ export default function WorldcupApp({
           memberContext.memberId,
           memberContext.avatar,
         ),
+        result.room.game_id,
       );
+      router.replace(`/room/${nextRoomCode}?fresh=1`);
       return;
     }
 
@@ -1070,9 +1061,7 @@ export default function WorldcupApp({
     setCurrentMember(memberContext);
     setStoredRoomMember(nextRoomCode, memberContext);
     setStoredRoomMode(nextRoomCode, "multi");
-    router.replace(`/room/${nextRoomCode}?fresh=1`);
     resetChatMessages();
-    selectGame(gameId, "lobby");
     enterLobby(
       nextRoomCode,
       mapRoomMembers(
@@ -1080,7 +1069,9 @@ export default function WorldcupApp({
         memberContext.memberId,
         memberContext.avatar,
       ),
+      result.room.game_id ?? gameId,
     );
+    router.replace(`/room/${nextRoomCode}?fresh=1`);
   }
 
   async function handleSoloStart(roundSize?: number) {
@@ -1322,7 +1313,7 @@ export default function WorldcupApp({
           <LobbyView
             currentMemberId={currentMember?.memberId ?? null}
             game={selectedGame}
-            gameLoadFailed={!activeSelectedGameId || detail.isError}
+            gameLoadFailed={activeSelectedGameId ? detail.isError && !detail.isFetching : roomCode === initialRoomCode}
             inviteCode={inviteCode}
             onRetryGame={() => {
               if (activeSelectedGameId) void detail.refetch();
