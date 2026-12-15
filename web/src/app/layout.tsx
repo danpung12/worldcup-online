@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   description:
     "Pick Online, 픽온. 혼자 또는 친구들과 함께 취향을 고르는 실시간 이상형 월드컵.",
   icons: { icon: "/pickon.svg" },
+  metadataBase: new URL("https://worldcup-online.vercel.app"),
+  // 지정하지 않으면 카카오톡이 페이지의 첫 후보 사진을 미리보기로 골라간다.
+  openGraph: { images: "/og-image.png" },
 };
 
 export default function RootLayout({
