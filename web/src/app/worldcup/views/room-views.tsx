@@ -107,7 +107,7 @@ export function LobbyView({
     <section className={ui.lobby}>
       <div className={`${ui.surface} ${ui.lobbyIntro}`}>
         <p className={ui.eyebrow}>
-          <Users size={15} aria-hidden="true" /> 함께하는 대기실
+          <Users size={15} aria-hidden="true" /> 대기실
         </p>
         <h1 title={game?.title}>{game?.title ?? (gameLoadFailed ? "월드컵 정보를 불러오지 못했어요." : "월드컵 정보를 불러오는 중…")}</h1>
         {!game && gameLoadFailed && <button type="button" className={ui.secondary} onClick={onRetryGame}>다시 불러오기</button>}
@@ -350,7 +350,7 @@ export function PlayView({
                 ? "선택을 전달하고 있어요"
                 : isSoloMode && selectedItemId !== null
                   ? "다음 대결을 준비하고 있어요"
-                  : "마음에 드는 사진을 눌러주세요"}
+                  : "마음에 드는 후보를 눌러주세요"}
             </span>
           )}
         </div>
