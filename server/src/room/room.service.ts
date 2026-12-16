@@ -161,7 +161,7 @@ export class RoomService {
     let index = 1;
 
     for (let i = 0; i < items.length; i += 2) {
-      await this.prisma.worldcupMatch.create({
+      await this.prisma.worldcupMatch.createMany({
         data: {
           room_id: roomId,
           round_id: roundId,
@@ -170,6 +170,7 @@ export class RoomService {
           item_a_id: items[i],
           item_b_id: items[i + 1],
         },
+        skipDuplicates: true,
       });
       index++;
     }

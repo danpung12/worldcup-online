@@ -130,6 +130,8 @@ model WorldcupMatch {
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
+
+  @@unique([room_id, round_id, match_index])
 }
 
 model WorldcupVote {

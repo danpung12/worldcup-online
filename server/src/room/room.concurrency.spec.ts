@@ -210,6 +210,9 @@ describe('투표 동시성 테스트', () => {
     });
 
     expect(nextMatch).toHaveLength(1);
+    expect(
+      result2.filter((result) => result.status === 'rejected'),
+    ).toHaveLength(0);
   });
 
   afterEach(async () => {
