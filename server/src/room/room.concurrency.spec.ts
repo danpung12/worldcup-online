@@ -189,14 +189,18 @@ describe('투표 동시성 테스트', () => {
     expect(updateResults.filter((item) => item.count === 0)).toHaveLength(9);
   });
 
-  it('다음 매치가 하나만 생성되는지 검증', async () => {
+  // 매회 새 방에서 같은 테스트를 1번부터 100번까지 반복한다.
+  const rounds = Array.from({ length: 100 }, (_, i) => i + 1);
+
+  it.each(rounds)('%i회차: 동시 요청 10건으로 다음 매치 1개 생성', async () => {
     await service.decideMatchWinner(matchId);
 
     const match = await prisma.worldcupMatch.findUniqueOrThrow({
       where: { id: matchId },
     });
 
-    const result2 = await Promise.allSettled(
+    // 요청 10건이 모두 끝날 때까지 기다린다.
+    const results = await Promise.allSettled(
       Array.from({ length: 10 }, () =>
         service.createNextRound(roomCode, match),
       ),
@@ -209,10 +213,9 @@ describe('투표 동시성 테스트', () => {
       },
     });
 
+    // DB에 저장된 매치는 1개이고 실패한 요청은 없어야 한다.
     expect(nextMatch).toHaveLength(1);
-    expect(
-      result2.filter((result) => result.status === 'rejected'),
-    ).toHaveLength(0);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(0);
   });
 
   afterEach(async () => {

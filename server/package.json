@@ -15,6 +15,7 @@
     "seed": "npm run build && node prisma/seed.cjs",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
+    "test:concurrency": "dotenv -e .env.test -o -- node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --transformIgnorePatterns=node_modules --forceExit -t 회차 --runTestsByPath src/room/room.concurrency.spec.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
